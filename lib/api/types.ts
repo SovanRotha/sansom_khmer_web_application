@@ -1,0 +1,266 @@
+export type ApiResource<T> = {
+  data: T;
+};
+
+export type ApiCollection<T> = {
+  data: T[];
+};
+
+export type ApiValidationErrors = Record<string, string[]>;
+
+export type User = {
+  id: number;
+  name: string;
+  email: string;
+  email_verified_at: string | null;
+  created_at: string;
+  updated_at: string;
+  profile?: UserProfile | null;
+};
+
+export type UserProfile = {
+  id: number;
+  user_id: number;
+  phone_number: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  avatar: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AuthData = {
+  user: User;
+  token: string;
+  token_type: "Bearer";
+};
+
+export type Currency = {
+  id: number;
+  code: string;
+  name: string;
+  symbol: string;
+  decimal_places: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ExchangeRate = {
+  id: number;
+  base_currency_id: number;
+  target_currency_id: number;
+  rate: string;
+  effective_date: string;
+  source: string | null;
+  created_at: string;
+  base_currency?: Currency;
+  target_currency?: Currency;
+};
+
+export type FinancialInstitution = {
+  id: number;
+  name: string;
+  code: string | null;
+  logo: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type FinancialAccount = {
+  id: number;
+  institution_id: number | null;
+  currency_id: number;
+  name: string;
+  account_type: string;
+  account_number_masked: string | null;
+  opening_balance: string;
+  opening_balance_date: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  institution?: FinancialInstitution | null;
+  currency?: Currency;
+};
+
+export type UserSetting = {
+  id: number;
+  user_id: number;
+  language: string;
+  default_currency_id: number;
+  theme: string;
+  timezone: string;
+  created_at: string;
+  updated_at: string;
+  default_currency?: Currency;
+};
+
+export type TransactionCategory = {
+  id: number;
+  user_id: number;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  type: string;
+  parent_id: number | null;
+  is_system: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TransactionTag = {
+  id: number;
+  user_id: number;
+  name: string;
+  color: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TransactionTagAssignment = {
+  id: number;
+  transaction_id: number;
+  tag_id: number;
+  created_at: string;
+};
+
+export type Transaction = {
+  id: number;
+  user_id: number;
+  account_id: number;
+  category_id: number | null;
+  amount: string;
+  currency_id: number;
+  transaction_date: string;
+  description: string | null;
+  notes: string | null;
+  type: string;
+  is_recurring: boolean;
+  recurring_rule_id: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RecurringTransaction = {
+  id: number;
+  user_id: number;
+  account_id: number;
+  category_id: number | null;
+  amount: string;
+  currency_id: number;
+  type: string;
+  frequency: string;
+  interval: number;
+  start_date: string;
+  end_date: string | null;
+  next_due_date: string;
+  description: string | null;
+  is_active: boolean;
+  last_processed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TransactionImport = {
+  id: number;
+  user_id: number;
+  account_id: number;
+  file_name: string;
+  file_type: string;
+  status: string;
+  imported_count: number;
+  error_count: number;
+  error_log: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type ImportedTransaction = {
+  id: number;
+  import_id: number;
+  raw_data: string;
+  transaction_id: number | null;
+  status: string;
+  error_message: string | null;
+  created_at: string;
+};
+
+export type Budget = {
+  id: number;
+  user_id: number;
+  name: string;
+  period_type: string;
+  start_date: string;
+  end_date: string;
+  total_amount: string;
+  currency_id: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BudgetCategory = {
+  id: number;
+  budget_id: number;
+  category_id: number;
+  allocated_amount: string;
+  spent_amount: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Goal = {
+  id: number;
+  user_id: number;
+  name: string;
+  target_amount: string;
+  currency_id: number;
+  current_amount: string;
+  target_date: string | null;
+  status: string;
+  description: string | null;
+  icon: string | null;
+  color: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type GoalContribution = {
+  id: number;
+  goal_id: number;
+  amount: string;
+  contribution_date: string;
+  notes: string | null;
+  created_at: string;
+};
+
+export type Attachment = {
+  id: number;
+  user_id: number;
+  transaction_id: number | null;
+  file_name: string;
+  file_path: string;
+  file_type: string;
+  file_size: number;
+  description: string | null;
+  created_at: string;
+};
+
+export type BillReminder = {
+  id: number;
+  user_id: number;
+  name: string;
+  amount: string | null;
+  currency_id: number;
+  due_date: string;
+  frequency: string | null;
+  category_id: number | null;
+  account_id: number | null;
+  is_paid: boolean;
+  paid_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
