@@ -110,7 +110,7 @@ const institutionOptions = makeOptionsLoader(
 );
 const accountOptions = makeOptionsLoader(
   financialAccountsApi.list,
-  (account) => `${account.name} (${account.account_type})`,
+  (account) => `${account.name} (${account.currency?.code ?? "currency unavailable"})`,
   false,
   (account) => ({ currency_id: account.currency_id }),
 );
@@ -297,7 +297,7 @@ const resourceFields = {
     { name: "account_id", label: "Account", type: "number", required: true, optionsLoader: accountOptions },
     { name: "category_id", label: "Category", type: "number", optionsLoader: categoryOptions },
     { name: "amount", label: "Amount", type: "number", required: true, placeholder: "25.50" },
-    { name: "currency_id", label: "Currency", type: "number", required: true, hideOnCreate: true, deriveFrom: { field: "account_id", metadataKey: "currency_id" }, optionsLoader: currencyOptions },
+    { name: "currency_id", label: "Currency", type: "number", hideInForm: true, optionsLoader: currencyOptions },
     { name: "transaction_date", label: "Date and time", type: "datetime-local", required: true, hideOnCreate: true, defaultValueFactory: () => new Date().toISOString() },
     { name: "description", label: "Description", placeholder: "Lunch at Corner Cafe" },
     { name: "notes", label: "Notes", type: "textarea", hideOnCreate: true, defaultValue: null, placeholder: "Add any details about this transaction" },

@@ -10,6 +10,7 @@ export type ResourceField = {
   type?: "text" | "number" | "date" | "datetime-local" | "boolean" | "textarea" | "image" | "color" | "select";
   required?: boolean;
   hideOnCreate?: boolean;
+  hideInForm?: boolean;
   defaultValue?: string | number | boolean | null;
   defaultValueFactory?: () => string | number | boolean | null;
   placeholder?: string;
@@ -234,6 +235,8 @@ export function ResourceTable({
     const input: Record<string, unknown> = {};
 
     for (const field of fields) {
+      if (field.hideInForm) continue;
+
       const value = formData.get(field.name);
       if (field.type === "boolean") {
         input[field.name] = value === "on";
@@ -468,7 +471,9 @@ export function ResourceTable({
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {fields
                   .filter(
-                    (field) => Boolean(editing) || !field.hideOnCreate,
+                    (field) =>
+                      !field.hideInForm &&
+                      (Boolean(editing) || !field.hideOnCreate),
                   )
                   .map((field) => (
                   <label
