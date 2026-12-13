@@ -75,43 +75,47 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         {mode === "register" && (
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-base font-medium text-slate-700">
             Name
             <input
               name="name"
               required
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              placeholder="e.g. Alex Morgan"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
         )}
-        <label className="block text-sm font-medium text-slate-700">
+        <label className="block text-base font-medium text-slate-700">
           Email
           <input
             name="email"
             type="email"
             required
-            className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            placeholder="e.g. alex@example.com"
+            className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </label>
-        <label className="block text-sm font-medium text-slate-700">
+        <label className="block text-base font-medium text-slate-700">
           Password
           <input
             name="password"
             type="password"
             required
             minLength={8}
-            className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            placeholder="At least 8 characters"
+            className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </label>
         {mode === "register" && (
-          <label className="block text-sm font-medium text-slate-700">
+          <label className="block text-base font-medium text-slate-700">
             Confirm password
             <input
               name="password_confirmation"
               type="password"
               required
               minLength={8}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              placeholder="Re-enter your password"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
         )}

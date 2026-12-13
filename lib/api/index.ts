@@ -1,10 +1,16 @@
-export { ApiError, getAuthToken, setAuthToken } from "./client";
+export {
+  ApiError,
+  getAuthToken,
+  getStorageUrl,
+  setAuthToken,
+} from "./client";
 export { authApi } from "./auth";
 export { usersApi, userProfilesApi, userSettingsApi } from "./users";
 export {
   currenciesApi,
   exchangeRatesApi,
   financialAccountsApi,
+  financialAccountTypesApi,
   financialInstitutionsApi,
 } from "./finance";
 export {

@@ -10,6 +10,7 @@ import {
   currenciesApi,
   exchangeRatesApi,
   financialAccountsApi,
+  financialAccountTypesApi,
   financialInstitutionsApi,
   getAuthToken,
   goalContributionsApi,
@@ -21,41 +22,608 @@ import {
   transactionTagAssignmentsApi,
   transactionTagsApi,
   transactionsApi,
-  userProfilesApi,
-  usersApi,
-  userSettingsApi,
+  type Attachment,
+  type BillReminder,
+  type Budget,
+  type BudgetCategory,
+  type Currency,
+  type ExchangeRate,
+  type FinancialAccount,
+  type FinancialInstitution,
+  type Goal,
+  type GoalContribution,
+  type ImportedTransaction,
+  type RecurringTransaction,
+  type Transaction,
+  type TransactionCategory,
+  type TransactionImport,
+  type TransactionTag,
+  type TransactionTagAssignment,
   type User,
 } from "@/lib/api";
 import { AuthPanel } from "./auth-panel";
 import { AuthenticatedDashboard } from "./authenticated-dashboard";
+import type {
+  ResourceActions,
+  ResourceChoice,
+  ResourceField,
+  ResourceRow,
+} from "./resource-table";
+import type { ResourceOption } from "./resource-navigation";
+import type { ResourceApi } from "@/lib/api/resource";
 
-type ResourceDefinition = {
-  label: string;
-  group: string;
-  load: () => Promise<Record<string, unknown>[]>;
+type ResourceDefinition = ResourceOption & {
+  fields: ResourceField[];
+  actions?: ResourceActions;
+  ownerScoped?: boolean;
+  dashboard?: boolean;
+  pageLabel: string;
+  pageGroup: string;
+  description?: string;
 };
 
+type PageMetadata = {
+  label?: string;
+  group?: string;
+  description?: string;
+};
+
+function makeOptionsLoader<T extends { id: number }>(
+  load: () => Promise<T[]>,
+  label: (record: T) => string,
+  ownerScoped = false,
+  metadata?: (record: T) => Record<string, unknown>,
+): (ownerId: number) => Promise<ResourceChoice[]> {
+  return async (ownerId) => {
+    const records = await load();
+    return records
+      .filter((record) => {
+        if (!ownerScoped) return true;
+        const scopedRecord = record as T & {
+          user_id?: number;
+          is_system?: boolean;
+        };
+        return scopedRecord.user_id === ownerId || scopedRecord.is_system === true;
+      })
+      .map((record) => ({
+        value: record.id,
+        label: label(record),
+        metadata: metadata?.(record),
+      }));
+  };
+}
+
+function makeStaticOptions(
+  choices: Array<[string, string]>,
+): (ownerId: number) => Promise<ResourceChoice[]> {
+  return async () =>
+    choices.map(([value, label]) => ({ value, label }));
+}
+
+const currencyOptions = makeOptionsLoader(
+  currenciesApi.list,
+  (currency) => `${currency.code} — ${currency.name}`,
+);
+const institutionOptions = makeOptionsLoader(
+  financialInstitutionsApi.list,
+  (institution) => institution.name,
+);
+const accountOptions = makeOptionsLoader(
+  financialAccountsApi.list,
+  (account) => `${account.name} (${account.account_type})`,
+  false,
+  (account) => ({ currency_id: account.currency_id }),
+);
+const categoryOptions = makeOptionsLoader(
+  transactionCategoriesApi.list,
+  (category) => `${category.name} · ${category.type}`,
+  true,
+);
+const tagOptions = makeOptionsLoader(
+  transactionTagsApi.list,
+  (tag) => tag.name,
+  true,
+);
+const transactionOptions = makeOptionsLoader(
+  transactionsApi.list,
+  (transaction) =>
+    `${transaction.transaction_date} · ${transaction.description || transaction.type} · ${transaction.amount}`,
+  true,
+);
+const recurringOptions = makeOptionsLoader(
+  recurringTransactionsApi.list,
+  (transaction) =>
+    `${transaction.description || transaction.type} · ${transaction.frequency}`,
+  true,
+);
+const importOptions = makeOptionsLoader(
+  transactionImportsApi.list,
+  (transactionImport) =>
+    `${transactionImport.file_name} · ${transactionImport.status}`,
+  true,
+);
+const budgetOptions = makeOptionsLoader(
+  budgetsApi.list,
+  (budget) => budget.name,
+  true,
+);
+const goalOptions = makeOptionsLoader(goalsApi.list, (goal) => goal.name, true);
+const categoryTypeOptions = makeStaticOptions([
+  ["expense", "Expense"],
+  ["income", "Income"],
+]);
+const transactionTypeOptions = makeStaticOptions([
+  ["expense", "Expense"],
+  ["income", "Income"],
+  ["transfer", "Transfer"],
+]);
+const frequencyOptions = makeStaticOptions([
+  ["daily", "Daily"],
+  ["weekly", "Weekly"],
+  ["monthly", "Monthly"],
+  ["quarterly", "Quarterly"],
+  ["yearly", "Yearly"],
+]);
+const importFileTypeOptions = makeStaticOptions([
+  ["csv", "CSV"],
+  ["xlsx", "Excel workbook (XLSX)"],
+]);
+const importStatusOptions = makeStaticOptions([
+  ["pending", "Pending"],
+  ["processing", "Processing"],
+  ["completed", "Completed"],
+  ["failed", "Failed"],
+]);
+const importedRowStatusOptions = makeStaticOptions([
+  ["pending", "Pending"],
+  ["imported", "Imported"],
+  ["skipped", "Skipped"],
+  ["failed", "Failed"],
+]);
+const budgetPeriodOptions = makeStaticOptions([
+  ["weekly", "Weekly"],
+  ["monthly", "Monthly"],
+  ["quarterly", "Quarterly"],
+  ["yearly", "Yearly"],
+]);
+const goalStatusOptions = makeStaticOptions([
+  ["active", "Active"],
+  ["completed", "Completed"],
+  ["paused", "Paused"],
+]);
+const attachmentTypeOptions = makeStaticOptions([
+  ["image/jpeg", "JPEG image"],
+  ["image/png", "PNG image"],
+  ["image/webp", "WebP image"],
+  ["application/pdf", "PDF document"],
+  ["text/csv", "CSV file"],
+]);
+const categoryIconOptions = makeStaticOptions([
+  ["shopping-cart", "🛒  Shopping"],
+  ["home", "🏠  Home"],
+  ["car", "🚗  Transport"],
+  ["utensils", "🍽️  Food"],
+  ["heart", "❤️  Health"],
+  ["briefcase", "💼  Work"],
+  ["graduation-cap", "🎓  Education"],
+  ["film", "🎬  Entertainment"],
+  ["plane", "✈️  Travel"],
+  ["gift", "🎁  Gifts"],
+  ["wallet", "👛  Personal"],
+  ["more-horizontal", "•••  Other"],
+]);
+
+function adaptResource<T extends { id: number }>(
+  api: ResourceApi<T>,
+): ResourceActions {
+  return {
+    list: async () => (await api.list()) as unknown as ResourceRow[],
+    create: async (input) =>
+      (await api.create(input as Partial<T>)) as unknown as ResourceRow,
+    update: (id, input) => api.update(id, input as Partial<T>),
+    remove: (id) => api.remove(id),
+  };
+}
+
+function defineResource<T extends { id: number }>(
+  label: string,
+  group: string,
+  api: ResourceApi<T>,
+  fields: ResourceField[],
+  ownerScoped = false,
+  imageActions: Pick<ResourceActions, "uploadImage" | "removeImage"> = {},
+  page: PageMetadata = {},
+): ResourceDefinition {
+  return {
+    label,
+    group,
+    actions: { ...adaptResource(api), ...imageActions },
+    fields,
+    ownerScoped,
+    pageLabel: page.label ?? label,
+    pageGroup: page.group ?? group,
+    description: page.description,
+  };
+}
+
+const resourceFields = {
+  currency: [
+    { name: "code", label: "ISO code", required: true, placeholder: "USD" },
+    { name: "name", label: "Name", required: true, placeholder: "US Dollar" },
+    { name: "symbol", label: "Symbol", required: true, placeholder: "$" },
+    { name: "decimal_places", label: "Decimal places", type: "number", required: true, placeholder: "2" },
+    { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
+  ],
+  exchangeRate: [
+    { name: "base_currency_id", label: "Base currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "target_currency_id", label: "Target currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "rate", label: "Rate", type: "number", required: true, placeholder: "1.00" },
+    { name: "effective_date", label: "Effective date", type: "date", required: true, placeholder: "2025-01-31" },
+    { name: "source", label: "Source", placeholder: "ECB or manual" },
+  ],
+  institution: [
+    { name: "name", label: "Name", required: true, placeholder: "Example Bank" },
+    { name: "code", label: "Code", placeholder: "EXB" },
+    { name: "logo", label: "Institution logo", type: "image" },
+    { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
+  ],
+  account: [
+    { name: "institution_id", label: "Institution", type: "number", optionsLoader: institutionOptions },
+    { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "name", label: "Account name", required: true, placeholder: "Everyday checking" },
+    { name: "account_type", label: "Account type", type: "select", required: true, optionsLoader: financialAccountTypesApi.list },
+    { name: "account_number_masked", label: "Masked account number", placeholder: "•••• 1234" },
+    { name: "opening_balance", label: "Opening balance", type: "number", defaultValue: 0, placeholder: "0.00" },
+    { name: "opening_balance_date", label: "Opening balance date", type: "date", required: true, placeholder: "2025-01-01" },
+    { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
+  ],
+  category: [
+    { name: "name", label: "Name", required: true, placeholder: "Groceries" },
+    { name: "icon", label: "Icon", type: "select", optionsLoader: categoryIconOptions },
+    { name: "color", label: "Color", type: "color", defaultValue: "#22c55e" },
+    { name: "type", label: "Type", type: "select", required: true, optionsLoader: categoryTypeOptions },
+    { name: "parent_id", label: "Parent category", type: "number", optionsLoader: categoryOptions },
+    { name: "is_system", label: "System category", type: "boolean" },
+  ],
+  tag: [
+    { name: "name", label: "Name", required: true, placeholder: "Vacation" },
+    { name: "color", label: "Color", type: "color", defaultValue: "#f97316" },
+  ],
+  tagAssignment: [
+    { name: "transaction_id", label: "Transaction", type: "number", required: true, optionsLoader: transactionOptions },
+    { name: "tag_id", label: "Tag", type: "number", required: true, optionsLoader: tagOptions },
+  ],
+  transaction: [
+    { name: "account_id", label: "Account", type: "number", required: true, optionsLoader: accountOptions },
+    { name: "category_id", label: "Category", type: "number", optionsLoader: categoryOptions },
+    { name: "amount", label: "Amount", type: "number", required: true, placeholder: "25.50" },
+    { name: "currency_id", label: "Currency", type: "number", required: true, hideOnCreate: true, deriveFrom: { field: "account_id", metadataKey: "currency_id" }, optionsLoader: currencyOptions },
+    { name: "transaction_date", label: "Date and time", type: "datetime-local", required: true, hideOnCreate: true, defaultValueFactory: () => new Date().toISOString() },
+    { name: "description", label: "Description", placeholder: "Lunch at Corner Cafe" },
+    { name: "notes", label: "Notes", type: "textarea", hideOnCreate: true, defaultValue: null, placeholder: "Add any details about this transaction" },
+    { name: "type", label: "Type", type: "select", required: true, defaultValue: "expense", optionsLoader: transactionTypeOptions },
+    { name: "is_recurring", label: "Recurring", type: "boolean", hideOnCreate: true, defaultValue: false },
+    { name: "recurring_rule_id", label: "Recurring rule", type: "number", hideOnCreate: true, defaultValue: null, optionsLoader: recurringOptions },
+  ],
+  recurring: [
+    { name: "account_id", label: "Account", type: "number", required: true, optionsLoader: accountOptions },
+    { name: "category_id", label: "Category", type: "number", optionsLoader: categoryOptions },
+    { name: "amount", label: "Amount", type: "number", required: true, placeholder: "120.00" },
+    { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "type", label: "Type", type: "select", required: true, optionsLoader: transactionTypeOptions },
+    { name: "frequency", label: "Frequency", type: "select", required: true, optionsLoader: frequencyOptions },
+    { name: "interval", label: "Interval", type: "number", required: true, defaultValue: 1, placeholder: "1" },
+    { name: "start_date", label: "Start date", type: "date", required: true, placeholder: "2025-01-01" },
+    { name: "end_date", label: "End date", type: "date", placeholder: "2025-12-31" },
+    { name: "next_due_date", label: "Next due date", type: "date", required: true, placeholder: "2025-02-01" },
+    { name: "description", label: "Description", placeholder: "Monthly rent" },
+    { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
+  ],
+  transactionImport: [
+    { name: "account_id", label: "Account", type: "number", required: true, optionsLoader: accountOptions },
+    { name: "file_name", label: "File name", required: true, placeholder: "bank-statement-2025-01.csv" },
+    { name: "file_type", label: "File type", type: "select", required: true, optionsLoader: importFileTypeOptions },
+    { name: "status", label: "Status", type: "select", required: true, optionsLoader: importStatusOptions },
+    { name: "imported_count", label: "Imported count", type: "number", defaultValue: 0, placeholder: "0" },
+    { name: "error_count", label: "Error count", type: "number", defaultValue: 0, placeholder: "0" },
+    { name: "error_log", label: "Error log", type: "textarea", placeholder: "Describe any rows that could not be imported" },
+    { name: "started_at", label: "Started at", type: "date", placeholder: "2025-01-31" },
+    { name: "completed_at", label: "Completed at", type: "date", placeholder: "2025-01-31" },
+  ],
+  importedTransaction: [
+    { name: "import_id", label: "Import", type: "number", required: true, optionsLoader: importOptions },
+    { name: "raw_data", label: "Raw data", type: "textarea", required: true, placeholder: "Paste the imported row or source data" },
+    { name: "transaction_id", label: "Transaction", type: "number", optionsLoader: transactionOptions },
+    { name: "status", label: "Status", type: "select", required: true, optionsLoader: importedRowStatusOptions },
+    { name: "error_message", label: "Error message", type: "textarea", placeholder: "Explain why this row could not be processed" },
+  ],
+  budget: [
+    { name: "name", label: "Name", required: true, placeholder: "Monthly household budget" },
+    { name: "period_type", label: "Period type", type: "select", required: true, optionsLoader: budgetPeriodOptions },
+    { name: "start_date", label: "Start date", type: "date", required: true, placeholder: "2025-01-01" },
+    { name: "end_date", label: "End date", type: "date", required: true, placeholder: "2025-01-31" },
+    { name: "total_amount", label: "Total amount", type: "number", required: true, placeholder: "2500.00" },
+    { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
+  ],
+  budgetCategory: [
+    { name: "budget_id", label: "Budget", type: "number", required: true, optionsLoader: budgetOptions },
+    { name: "category_id", label: "Category", type: "number", required: true, optionsLoader: categoryOptions },
+    { name: "allocated_amount", label: "Allocated amount", type: "number", required: true, placeholder: "500.00" },
+    { name: "spent_amount", label: "Spent amount", type: "number", defaultValue: 0, placeholder: "0.00" },
+  ],
+  goal: [
+    { name: "name", label: "Name", required: true, placeholder: "Emergency fund" },
+    { name: "target_amount", label: "Target amount", type: "number", required: true, placeholder: "5000.00" },
+    { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "current_amount", label: "Current amount", type: "number", defaultValue: 0, placeholder: "0.00" },
+    { name: "target_date", label: "Target date", type: "date", placeholder: "2025-12-31" },
+    { name: "status", label: "Status", type: "select", required: true, optionsLoader: goalStatusOptions },
+    { name: "description", label: "Description", type: "textarea", placeholder: "Save for unexpected expenses" },
+    { name: "icon", label: "Icon", placeholder: "shield" },
+    { name: "color", label: "Color", type: "color", defaultValue: "#6366f1" },
+  ],
+  contribution: [
+    { name: "goal_id", label: "Savings goal", type: "number", required: true, optionsLoader: goalOptions },
+    { name: "amount", label: "Amount", type: "number", required: true, placeholder: "100.00" },
+    { name: "contribution_date", label: "Contribution date", type: "date", required: true, placeholder: "2025-01-31" },
+    { name: "notes", label: "Notes", type: "textarea", placeholder: "Monthly savings deposit" },
+  ],
+  attachment: [
+    { name: "transaction_id", label: "Transaction", type: "number", optionsLoader: transactionOptions },
+    { name: "file_name", label: "File name", required: true, placeholder: "receipt-2025-01.jpg" },
+    { name: "file_path", label: "File path", required: true, placeholder: "receipts/receipt-2025-01.jpg" },
+    { name: "file_type", label: "File type", type: "select", required: true, optionsLoader: attachmentTypeOptions },
+    { name: "file_size", label: "File size (bytes)", type: "number", required: true, placeholder: "245760" },
+    { name: "description", label: "Description", type: "textarea", placeholder: "Receipt for the grocery purchase" },
+  ],
+  billReminder: [
+    { name: "name", label: "Name", required: true, placeholder: "Electricity bill" },
+    { name: "amount", label: "Amount", type: "number", placeholder: "85.00" },
+    { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "due_date", label: "Due date", type: "date", required: true, placeholder: "2025-02-15" },
+    { name: "frequency", label: "Frequency", type: "select", optionsLoader: frequencyOptions },
+    { name: "category_id", label: "Category", type: "number", optionsLoader: categoryOptions },
+    { name: "account_id", label: "Account", type: "number", optionsLoader: accountOptions },
+    { name: "is_paid", label: "Paid", type: "boolean" },
+    { name: "paid_at", label: "Paid at", type: "date", placeholder: "2025-02-15" },
+    { name: "notes", label: "Notes", type: "textarea", placeholder: "Pay before the due date" },
+  ],
+} satisfies Record<string, ResourceField[]>;
+
 const resources: ResourceDefinition[] = [
-  { label: "Users", group: "Identity", load: usersApi.list },
-  { label: "Profiles", group: "Identity", load: userProfilesApi.list },
-  { label: "Settings", group: "Identity", load: userSettingsApi.list },
-  { label: "Currencies", group: "Finance", load: currenciesApi.list },
-  { label: "Exchange rates", group: "Finance", load: exchangeRatesApi.list },
-  { label: "Institutions", group: "Finance", load: financialInstitutionsApi.list },
-  { label: "Accounts", group: "Finance", load: financialAccountsApi.list },
-  { label: "Categories", group: "Transactions", load: transactionCategoriesApi.list },
-  { label: "Tags", group: "Transactions", load: transactionTagsApi.list },
-  { label: "Tag assignments", group: "Transactions", load: transactionTagAssignmentsApi.list },
-  { label: "Transactions", group: "Transactions", load: transactionsApi.list },
-  { label: "Recurring", group: "Transactions", load: recurringTransactionsApi.list },
-  { label: "Imports", group: "Transactions", load: transactionImportsApi.list },
-  { label: "Imported rows", group: "Transactions", load: importedTransactionsApi.list },
-  { label: "Budgets", group: "Planning", load: budgetsApi.list },
-  { label: "Budget categories", group: "Planning", load: budgetCategoriesApi.list },
-  { label: "Goals", group: "Planning", load: goalsApi.list },
-  { label: "Contributions", group: "Planning", load: goalContributionsApi.list },
-  { label: "Attachments", group: "Planning", load: attachmentsApi.list },
-  { label: "Bill reminders", group: "Planning", load: billRemindersApi.list },
+  {
+    label: "Dashboard",
+    group: "Overview",
+    fields: [],
+    dashboard: true,
+    pageLabel: "Dashboard",
+    pageGroup: "Overview",
+  },
+  defineResource<Currency>(
+    "Currencies",
+    "Finance",
+    currenciesApi,
+    resourceFields.currency,
+    false,
+    {},
+    {
+      label: "Currencies & rates",
+      group: "Setup",
+      description: "Choose the currencies used across your finance records.",
+    },
+  ),
+  defineResource<ExchangeRate>(
+    "Exchange rates",
+    "Finance",
+    exchangeRatesApi,
+    resourceFields.exchangeRate,
+    false,
+    {},
+    {
+      label: "Currencies & rates",
+      group: "Setup",
+      description: "Manage exchange rates used in multi-currency summaries.",
+    },
+  ),
+  defineResource<FinancialAccount>(
+    "Accounts",
+    "Finance",
+    financialAccountsApi,
+    resourceFields.account,
+    false,
+    {},
+    {
+      label: "Accounts",
+      group: "Setup",
+      description: "Keep your cash, bank, and wallet accounts organized.",
+    },
+  ),
+  defineResource<FinancialInstitution>(
+    "Institutions",
+    "Finance",
+    financialInstitutionsApi,
+    resourceFields.institution,
+    false,
+    {
+      uploadImage: financialInstitutionsApi.uploadLogo,
+      removeImage: financialInstitutionsApi.removeLogo,
+    },
+    {
+      label: "Accounts",
+      group: "Setup",
+      description: "Manage banks and financial providers linked to your accounts.",
+    },
+  ),
+  defineResource<TransactionCategory>(
+    "Categories",
+    "Transactions",
+    transactionCategoriesApi,
+    resourceFields.category,
+    true,
+    {},
+    {
+      label: "Categories & tags",
+      group: "Organize",
+      description: "Organize transactions with categories and reusable tags.",
+    },
+  ),
+  defineResource<TransactionTag>(
+    "Tags",
+    "Transactions",
+    transactionTagsApi,
+    resourceFields.tag,
+    true,
+    {},
+    {
+      label: "Categories & tags",
+      group: "Organize",
+      description: "Create labels you can assign to transactions.",
+    },
+  ),
+  defineResource<TransactionTagAssignment>(
+    "Tag assignments",
+    "Transactions",
+    transactionTagAssignmentsApi,
+    resourceFields.tagAssignment,
+    false,
+    {},
+    {
+      label: "Categories & tags",
+      group: "Organize",
+      description: "Connect existing tags to specific transactions.",
+    },
+  ),
+  defineResource<Transaction>(
+    "Transactions",
+    "Transactions",
+    transactionsApi,
+    resourceFields.transaction,
+    true,
+    {},
+    {
+      label: "Transactions",
+      group: "Activity",
+      description: "Record and review your income, expenses, and transfers.",
+    },
+  ),
+  defineResource<RecurringTransaction>(
+    "Recurring transactions",
+    "Transactions",
+    recurringTransactionsApi,
+    resourceFields.recurring,
+    true,
+    {},
+    {
+      label: "Transactions",
+      group: "Activity",
+      description: "Manage scheduled transactions and their next due dates.",
+    },
+  ),
+  defineResource<TransactionImport>(
+    "Imports",
+    "Transactions",
+    transactionImportsApi,
+    resourceFields.transactionImport,
+    true,
+    {},
+    {
+      label: "Imports",
+      group: "Activity",
+      description: "Track statement import jobs and their processing status.",
+    },
+  ),
+  defineResource<ImportedTransaction>(
+    "Imported rows",
+    "Transactions",
+    importedTransactionsApi,
+    resourceFields.importedTransaction,
+    false,
+    {},
+    {
+      label: "Imports",
+      group: "Activity",
+      description: "Review individual rows produced by your statement imports.",
+    },
+  ),
+  defineResource<Budget>(
+    "Budgets",
+    "Planning",
+    budgetsApi,
+    resourceFields.budget,
+    true,
+    {},
+    {
+      label: "Budgets",
+      group: "Planning",
+      description: "Set spending limits and review category allocations.",
+    },
+  ),
+  defineResource<BudgetCategory>(
+    "Budget categories",
+    "Planning",
+    budgetCategoriesApi,
+    resourceFields.budgetCategory,
+    false,
+    {},
+    {
+      label: "Budgets",
+      group: "Planning",
+      description: "Assign category-level amounts within each budget.",
+    },
+  ),
+  defineResource<Goal>(
+    "Goals",
+    "Planning",
+    goalsApi,
+    resourceFields.goal,
+    true,
+    {},
+    {
+      label: "Savings goals",
+      group: "Planning",
+      description: "Set savings targets and follow your progress.",
+    },
+  ),
+  defineResource<GoalContribution>(
+    "Contributions",
+    "Planning",
+    goalContributionsApi,
+    resourceFields.contribution,
+    false,
+    {},
+    {
+      label: "Savings goals",
+      group: "Planning",
+      description: "Record deposits made toward your savings goals.",
+    },
+  ),
+  defineResource<Attachment>(
+    "Attachments",
+    "Transactions",
+    attachmentsApi,
+    resourceFields.attachment,
+    true,
+    {},
+    {
+      label: "Transactions",
+      group: "Activity",
+      description: "Keep supporting files attached to the transactions they document.",
+    },
+  ),
+  defineResource<BillReminder>(
+    "Bill reminders",
+    "Planning",
+    billRemindersApi,
+    resourceFields.billReminder,
+    true,
+    {},
+    {
+      label: "Bills",
+      group: "Planning",
+      description: "Track upcoming bills, due dates, and payment status.",
+    },
+  ),
 ];
 
 export function Dashboard() {
@@ -97,6 +665,7 @@ export function Dashboard() {
       user={user}
       resources={resources}
       onLogout={() => setUser(null)}
+      onUserUpdated={setUser}
     />
   );
 }

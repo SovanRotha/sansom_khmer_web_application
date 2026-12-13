@@ -16,6 +16,7 @@ export type User = {
   created_at: string;
   updated_at: string;
   profile?: UserProfile | null;
+  settings?: UserSetting | null;
 };
 
 export type UserProfile = {
@@ -73,7 +74,7 @@ export type FinancialAccount = {
   institution_id: number | null;
   currency_id: number;
   name: string;
-  account_type: string;
+  account_type: FinancialAccountTypeValue;
   account_number_masked: string | null;
   opening_balance: string;
   opening_balance_date: string;
@@ -82,6 +83,21 @@ export type FinancialAccount = {
   updated_at: string;
   institution?: FinancialInstitution | null;
   currency?: Currency;
+};
+
+export type FinancialAccountTypeValue =
+  | "cash"
+  | "bank"
+  | "checking"
+  | "savings"
+  | "credit_card"
+  | "investment"
+  | "wallet"
+  | "loan";
+
+export type FinancialAccountType = {
+  value: FinancialAccountTypeValue;
+  label: string;
 };
 
 export type UserSetting = {
