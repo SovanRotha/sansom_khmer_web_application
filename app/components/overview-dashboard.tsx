@@ -152,22 +152,15 @@ function formatMoney(
   currencySymbol: string,
 ): string {
   const amount = Math.round(value).toLocaleString();
-  if (!/^[A-Z]{3}$/i.test(currencyCode)) {
-    const usableSymbol = currencySymbol.trim();
-    return usableSymbol && !/^\d+$/.test(usableSymbol)
-      ? `${usableSymbol} ${amount}`
-      : amount;
+  const normalizedCode = currencyCode.trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(normalizedCode)) {
+    return `${normalizedCode} ${amount}`;
   }
 
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currencyCode.toUpperCase(),
-      maximumFractionDigits: 0,
-    }).format(value);
-  } catch {
-    return `${currencySymbol.trim() || currencyCode} ${amount}`;
-  }
+  const usableSymbol = currencySymbol.trim();
+  return usableSymbol && !/^\d+$/.test(usableSymbol)
+    ? `${usableSymbol} ${amount}`
+    : `Currency ${amount}`;
 }
 
 function periodName(period: Period): string {

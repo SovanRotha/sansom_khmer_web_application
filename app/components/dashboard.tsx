@@ -100,9 +100,17 @@ function makeStaticOptions(
     choices.map(([value, label]) => ({ value, label }));
 }
 
+function currencyCodeOrName(currency: Pick<Currency, "code" | "name">): string {
+  const code = currency.code.trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : currency.name.trim() || "Unknown currency";
+}
+
 const currencyOptions = makeOptionsLoader(
   currenciesApi.list,
-  (currency) => `${currency.code} — ${currency.name}`,
+  (currency) => {
+    const label = currencyCodeOrName(currency);
+    return label === currency.name ? label : `${label} — ${currency.name}`;
+  },
 );
 const institutionOptions = makeOptionsLoader(
   financialInstitutionsApi.list,
@@ -110,7 +118,8 @@ const institutionOptions = makeOptionsLoader(
 );
 const accountOptions = makeOptionsLoader(
   financialAccountsApi.list,
-  (account) => `${account.name} (${account.currency?.code ?? "currency unavailable"})`,
+  (account) =>
+    `${account.name} (${account.currency ? currencyCodeOrName(account.currency) : "currency unavailable"})`,
   false,
   (account) => ({ currency_id: account.currency_id }),
 );
