@@ -107,29 +107,25 @@ function latestExchangeRate(
   }
 
   const asOf = formatLocalDate(date);
-  const rates = exchangeRates
-    .filter((rate) => rate.effective_date.slice(0, 10) <= asOf)
-    .sort((left, right) =>
-      right.effective_date.localeCompare(left.effective_date),
+  const rates = [...exchangeRates].sort((left, right) =>
+    right.effective_date.localeCompare(left.effective_date),
+  );
+  // Rates are saved from the first day they were needed. Older dates use the first one.
+  const rateFor = (baseCurrencyId: number, targetCurrencyId: number) => {
+    const pair = rates.filter(
+      (rate) =>
+        rate.base_currency_id === baseCurrencyId &&
+        rate.target_currency_id === targetCurrencyId,
     );
+    return Number(
+      (pair.find((rate) => rate.effective_date.slice(0, 10) <= asOf) ?? pair.at(-1))?.rate ?? 0,
+    );
+  };
 
-  const direct = rates.find(
-    (rate) =>
-      rate.base_currency_id === fromCurrencyId &&
-      rate.target_currency_id === toCurrencyId,
-  );
-  if (direct) {
-    const value = Number(direct.rate);
-    return Number.isFinite(value) && value > 0 ? value : null;
-  }
-
-  const inverse = rates.find(
-    (rate) =>
-      rate.base_currency_id === toCurrencyId &&
-      rate.target_currency_id === fromCurrencyId,
-  );
-  const value = inverse ? Number(inverse.rate) : 0;
-  return Number.isFinite(value) && value > 0 ? 1 / value : null;
+  const direct = rateFor(fromCurrencyId, toCurrencyId);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  const inverse = rateFor(toCurrencyId, fromCurrencyId);
+  return Number.isFinite(inverse) && inverse > 0 ? 1 / inverse : null;
 }
 
 function convertAmount(

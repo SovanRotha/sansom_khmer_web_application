@@ -13,9 +13,9 @@ import type {
 } from "./types";
 
 export const currenciesApi = createResourceApi<Currency>("/currencies");
-const exchangeRatesResourceApi = createResourceApi<ExchangeRate>("/exchange-rates");
+/** Rates come from FastForex through the server, so they can only be read. */
 export const exchangeRatesApi = {
-  ...exchangeRatesResourceApi,
+  list: createResourceApi<ExchangeRate>("/exchange-rates").list,
   usdRates: () => apiRequest<UsdCurrencyRatesResponse>("/exchange-rates/usd"),
   convert: async (input: { from: string; to: string; amount: number }) =>
     (await apiRequest<ApiResource<CurrencyConversion>>("/exchange-rates/convert", { method: "POST", body: input })).data,

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, authApi, type User } from "@/lib/api";
+import { useAppStatus } from "@/lib/app-status";
 
 type AuthPanelProps = {
   onAuthenticated: (user: User) => void;
@@ -31,7 +32,8 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const registering = mode === "register";
+  const { registration_enabled: canRegister } = useAppStatus();
+  const registering = canRegister && mode === "register";
   // New text arrives from the side of the tab that was chosen.
   const swapClass = `auth-swap ${registering ? "[--swap-from:1.25rem]" : "[--swap-from:-1.25rem]"}`;
 
@@ -51,7 +53,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
     try {
       const result =
-        mode === "login"
+        !registering
           ? await authApi.login({ email, password })
           : await authApi.register({
               name: String(form.get("name")),
@@ -88,7 +90,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         </p>
       </div>
 
-      <div className="relative mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+      {canRegister && <div className="relative mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
         <span
           aria-hidden="true"
           className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-surface shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none ${
@@ -111,7 +113,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             {item}
           </button>
         ))}
-      </div>
+      </div>}
 
       <form className="mt-6" onSubmit={handleSubmit}>
         <CollapsibleField open={registering}>

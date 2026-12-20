@@ -213,7 +213,7 @@ export function UsdExchangeRatesPage() {
                 <select id="convert-to" value={toCode} onChange={(event) => { setToCode(event.target.value); setConversion(null); }} disabled={rates.length === 0} className="min-w-32 flex-1 rounded-xl border border-orange-200 bg-surface px-3 py-3 text-sm font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-orange-200">
                   {rates.map((currency) => <option key={currency.code} value={currency.code}>{currencyFlag(currency.code)} {currency.code}</option>)}
                 </select>
-                <output aria-live="polite" className="w-full min-w-24 flex-1 truncate text-right text-3xl font-semibold tabular-nums text-slate-950 sm:w-36">{conversion ? formatMoney(conversion.result, toCode) : "—"}</output>
+                <output aria-live="polite" className="min-w-fit max-w-full flex-1 text-right text-3xl font-semibold tabular-nums text-slate-950 [overflow-wrap:anywhere]">{conversion ? formatMoney(conversion.result, toCode) : "—"}</output>
               </div>
             </div>
           </div>

@@ -8,7 +8,6 @@ import {
   budgetCategoriesApi,
   budgetsApi,
   currenciesApi,
-  exchangeRatesApi,
   financialAccountsApi,
   financialAccountTypesApi,
   financialInstitutionsApi,
@@ -27,7 +26,6 @@ import {
   type Budget,
   type BudgetCategory,
   type Currency,
-  type ExchangeRate,
   type FinancialAccount,
   type FinancialInstitution,
   type Goal,
@@ -41,6 +39,7 @@ import {
   type TransactionTagAssignment,
   type User,
 } from "@/lib/api";
+import { useAppStatus } from "@/lib/app-status";
 import { describeAccount } from "@/lib/accounts";
 import { categoryIcons } from "@/lib/category-icons";
 import { AuthPanel } from "./auth-panel";
@@ -270,13 +269,6 @@ const resourceFields = {
     { name: "decimal_places", label: "Decimal places", type: "number", required: true, defaultValue: 2, placeholder: "2" },
     { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
   ],
-  exchangeRate: [
-    { name: "base_currency_id", label: "Base currency", type: "number", required: true, optionsLoader: currencyOptions },
-    { name: "target_currency_id", label: "Target currency", type: "number", required: true, optionsLoader: currencyOptions },
-    { name: "rate", label: "Rate", type: "number", required: true, placeholder: "1.00" },
-    { name: "effective_date", label: "Effective date", type: "date", required: true, placeholder: "2025-01-31" },
-    { name: "source", label: "Source", placeholder: "ECB or manual" },
-  ],
   institution: [
     { name: "name", label: "Name", required: true, placeholder: "Example Bank" },
     { name: "code", label: "Code", placeholder: "EXB" },
@@ -468,19 +460,6 @@ const resources: ResourceDefinition[] = [
       description: "Choose the currencies used across your finance records.",
     },
   ),
-  // defineResource<ExchangeRate>(
-  //   "Exchange rates",
-  //   "Finance",
-  //   exchangeRatesApi,
-  //   resourceFields.exchangeRate,
-  //   false,
-  //   {},
-  //   {
-  //     label: "Currencies & rates",
-  //     group: "Setup",
-  //     description: "Manage exchange rates used in multi-currency summaries.",
-  //   },
-  // ),
   defineResource<FinancialAccount>(
     "Accounts",
     "Finance",
@@ -681,11 +660,16 @@ const resources: ResourceDefinition[] = [
   ),
 ];
 
+const resourcesWithoutAi = resources.filter(({ aiPage, aiInsightsPage }) => !aiPage && !aiInsightsPage);
+
 export function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
   // Starts true on the server and in the browser so both render the same HTML.
   const [checkingSession, setCheckingSession] = useState(true);
+  const appStatus = useAppStatus();
+  const { maintenance_enabled: maintenance } = appStatus;
 
+  // Runs again when maintenance ends, because the session could not be read during it.
   useEffect(() => {
     const session = getAuthToken() ? authApi.me() : Promise.resolve(null);
 
@@ -693,12 +677,23 @@ export function Dashboard() {
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setCheckingSession(false));
-  }, []);
+  }, [maintenance]);
 
   if (checkingSession) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50">
         <p className="text-sm text-slate-500">Checking session...</p>
+      </main>
+    );
+  }
+
+  if (maintenance && !user?.is_admin) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+        <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 text-center shadow-xl shadow-black/5">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">We’ll be right back</h1>
+          <p className="mt-2 whitespace-pre-line text-slate-600">{appStatus.maintenance_message}</p>
+        </section>
       </main>
     );
   }
@@ -714,7 +709,7 @@ export function Dashboard() {
   return (
     <AuthenticatedDashboard
       user={user}
-      resources={resources}
+      resources={appStatus.ai_enabled ? resources : resourcesWithoutAi}
       onLogout={() => setUser(null)}
       onUserUpdated={setUser}
     />

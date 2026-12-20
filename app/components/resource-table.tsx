@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, getStorageUrl } from "@/lib/api";
 import { bankTransactionImportsApi, transactionCategoriesApi, type BankImportPreview, type BankImportTransaction } from "@/lib/api/transactions";
+import { useAppStatus } from "@/lib/app-status";
 import { readReceiptText } from "@/lib/receipt-text";
 import { formatRecordDate, fromLocalInput, parseRecordDate, toLocalInput } from "@/lib/dates";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
@@ -152,6 +153,7 @@ export function ResourceTable({
   renderRows,
 }: ResourceTableProps) {
   const [rows, setRows] = useCachedState<ResourceRow[]>(`rows:${title}`, []);
+  const { import_enabled: importEnabled } = useAppStatus();
   const [loading, setLoading] = useState(() => !isPageCached(`rows:${title}`));
   /** Goes up with every change made here, so an older answer cannot undo it. */
   const changesRef = useRef(0);
@@ -588,7 +590,7 @@ export function ResourceTable({
         <div className="flex flex-wrap gap-2">
           {title === "Transactions" && (
             <>
-              <button
+              {importEnabled && <button
                 type="button"
                 onClick={() => {
                   setBankImportOpen(true);
@@ -599,7 +601,7 @@ export function ResourceTable({
                 className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
               >
                 Import bank file
-              </button>
+              </button>}
               <button
                 type="button"
                 onClick={exportTransactionsCsv}

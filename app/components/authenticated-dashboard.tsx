@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, authApi, notificationsApi, transactionsApi, type FinancialAccount, type User } from "@/lib/api";
+import { useAppStatus } from "@/lib/app-status";
 import { forgetListPage, useCachedState } from "@/lib/page-cache";
 import { AccountPanel } from "./account-panel";
 import { OverviewDashboard } from "./overview-dashboard";
@@ -166,6 +167,7 @@ export function AuthenticatedDashboard({
   const [activePageLabel, setActivePageLabel] = useState(
     resources[0].pageLabel,
   );
+  const { announcement, ai_enabled: aiEnabled } = useAppStatus();
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -527,6 +529,11 @@ export function AuthenticatedDashboard({
 
             {/* The space at the end keeps the last buttons clear of the AI button. */}
             <div className={`min-w-0 p-4 sm:p-5 lg:p-8 ${activePage.aiPage ? "" : "!pb-28"}`}>
+              {announcement && (
+                <p role="status" className="mx-auto mb-5 max-w-[1500px] whitespace-pre-line rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800">
+                  {announcement}
+                </p>
+              )}
               <div className="relative mb-5 lg:hidden">
                 <button
                   type="button"
@@ -614,7 +621,7 @@ export function AuthenticatedDashboard({
           </section>
         </div>
       </main>
-      {!activePage.aiPage && <AiLauncher onClick={() => setActivePageLabel("AI Assistant")} />}
+      {aiEnabled && !activePage.aiPage && <AiLauncher onClick={() => setActivePageLabel("AI Assistant")} />}
       {quickAddOpen && (
         <QuickAdd
           ownerId={user.id}
