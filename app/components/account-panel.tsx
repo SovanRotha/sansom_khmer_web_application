@@ -1,18 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
   authApi,
   currenciesApi,
-  getStorageUrl,
   userProfilesApi,
   userSettingsApi,
   usersApi,
   type Currency,
   type User,
 } from "@/lib/api";
+import { setTheme } from "@/lib/theme";
+import { DateField } from "./date-field";
+import { useTheme } from "./theme-toggle";
+import { UserAvatar } from "./user-avatar";
 
 type AccountPanelProps = {
   user: User;
@@ -38,6 +40,7 @@ export function AccountPanel({
   onClose,
   onGoToCurrencies,
 }: AccountPanelProps) {
+  const theme = useTheme();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +159,7 @@ export function AccountPanel({
         aria-label="Close account settings"
         disabled={saving}
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-slate-950/45 disabled:cursor-not-allowed"
+        className="absolute inset-0 cursor-default bg-black/45 disabled:cursor-not-allowed"
       />
       <section
         role="dialog"
@@ -164,7 +167,7 @@ export function AccountPanel({
         aria-labelledby="account-dialog-title"
         className="relative z-10 max-h-[92vh] w-full max-w-4xl space-y-5 overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-2xl sm:p-6"
       >
-        <header className="flex items-start justify-between gap-4 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 p-5 text-white sm:p-6">
+        <header className="flex items-start justify-between gap-4 rounded-2xl bg-gradient-to-br from-[#020617] via-[#0f172a] to-[#022c22] p-5 text-white sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">
               Personal account
@@ -175,7 +178,7 @@ export function AccountPanel({
             >
               Account settings
             </h2>
-            <p className="mt-1 text-sm text-slate-300">
+            <p className="mt-1 text-sm text-white/75">
               Update your personal details and preferences.
             </p>
           </div>
@@ -192,7 +195,7 @@ export function AccountPanel({
         <form
           key={`${user.id}-${user.updated_at}-${user.profile?.updated_at ?? ""}-${user.settings?.updated_at ?? ""}`}
           onSubmit={(event) => void saveAccount(event)}
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+          className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-7"
         >
         <div className="mb-6">
           <h3 className="font-semibold text-slate-950">Personal details</h3>
@@ -235,16 +238,13 @@ export function AccountPanel({
           </label>
           <label className="text-base font-medium text-slate-700">
             Date of birth
-            <input
+            <DateField
               name="date_of_birth"
-              type="date"
               max={todayDate}
               defaultValue={user.profile?.date_of_birth?.slice(0, 10) ?? ""}
-              className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className="mt-1.5"
+              inputClassName="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
-            <span className="mt-1 block text-xs font-normal text-slate-500">
-              Example: 1990-05-21
-            </span>
           </label>
           <label className="text-base font-medium text-slate-700">
             Gender
@@ -258,26 +258,19 @@ export function AccountPanel({
           <div className="text-base font-medium text-slate-700">
             Profile image
             <div className="mt-1.5 flex flex-wrap items-center gap-4">
-              {getStorageUrl(user.profile?.avatar) ? (
-                <Image
-                  src={getStorageUrl(user.profile?.avatar) ?? ""}
-                  alt="Your profile"
-                  width={64}
-                  height={64}
-                  unoptimized
-                  className="size-16 rounded-full border border-slate-200 object-cover"
-                />
-              ) : (
-                <span className="flex size-16 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-500">
-                  {user.name.slice(0, 1).toUpperCase()}
-                </span>
-              )}
+              <UserAvatar
+                user={user}
+                size={64}
+                alt="Your profile"
+                className="size-16 rounded-full"
+                fallbackClassName="bg-slate-100 text-xl text-slate-500"
+              />
               <div className="min-w-0 flex-1">
                 <input
                   name="avatar"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-medium file:text-emerald-800 hover:file:bg-emerald-100"
+                  className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:font-medium file:text-orange-800 hover:file:bg-orange-100"
                 />
                 <p className="mt-1 text-xs font-normal text-slate-500">
                   PNG, JPG, or WebP; maximum 5 MB.
@@ -331,11 +324,14 @@ export function AccountPanel({
               Default currency
             </label>
             <select
+              // Remounts once the options exist, so the saved currency is selected
+              // instead of the first one in the list.
+              key={currenciesLoading ? "loading" : "ready"}
               id="default-currency"
               name="default_currency_id"
               required={currencies.length > 0}
               defaultValue={user.settings?.default_currency_id ?? ""}
-              className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className="mt-1.5 w-full rounded-lg border border-slate-200 bg-surface px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             >
               <option value="" disabled>
                 {currenciesLoading
@@ -365,14 +361,17 @@ export function AccountPanel({
           </div>
           <label className="text-base font-medium text-slate-700">
             Theme
-            <input
+            <select
               name="theme"
-              required
-              maxLength={20}
-              defaultValue={user.settings?.theme ?? "light"}
-              placeholder="e.g. light"
-              className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-            />
+              value={theme}
+              onChange={(event) =>
+                setTheme(event.target.value === "dark" ? "dark" : "light")
+              }
+              className="mt-1.5 w-full rounded-lg border border-slate-200 bg-surface px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            >
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
           </label>
           <label className="text-base font-medium text-slate-700">
             Time zone
@@ -405,7 +404,7 @@ export function AccountPanel({
         <button
           type="submit"
           disabled={saving}
-          className="mt-6 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-6 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {saving ? "Saving account..." : "Save account"}
         </button>

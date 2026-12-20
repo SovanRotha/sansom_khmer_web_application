@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored text-recognition files served to the browser.
+    "public/tesseract/**",
   ]),
 ]);
 

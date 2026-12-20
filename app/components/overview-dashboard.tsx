@@ -23,10 +23,27 @@ import {
   type TransactionCategory,
   type User,
 } from "@/lib/api";
+import {
+  averageColor,
+  balanceColor,
+  CategoryDonut,
+  categoryColors,
+  expenseColor,
+  incomeColor,
+  otherColor,
+  previousColor,
+  SpendingCalendar,
+  SpendingChart,
+  TrendChart,
+  type SpendingBucket,
+} from "./overview-charts";
+import { parseRecordDate as parseDate } from "@/lib/dates";
+import { isPageCached, useCachedState } from "@/lib/page-cache";
+import { Pagination, usePagination } from "./pagination";
 
 type Period = "week" | "month" | "year";
+type SpendingView = "chart" | "calendar" | "table";
 type DateRange = { start: Date; end: Date };
-type ChartBucket = { label: string; income: number; expense: number };
 type OverviewData = {
   transactions: Transaction[];
   accounts: FinancialAccount[];
@@ -38,13 +55,6 @@ type OverviewData = {
   currencies: Currency[];
   exchangeRates: ExchangeRate[];
 };
-
-const chartColors = ["#ff914d", "#a78bfa", "#34d399", "#fbbf24", "#38bdf8"];
-
-function parseDate(value: string): Date {
-  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
 
 function getRange(period: Period, now: Date): DateRange {
   const end = new Date(now);
@@ -163,6 +173,33 @@ function formatMoney(
     : `Currency ${amount}`;
 }
 
+/** Short enough for a calendar tile, such as $80 or $1.3K. */
+function shortMoney(value: number, currencySymbol: string): string {
+  const symbol = currencySymbol.trim();
+  const prefix = /^\d*$/.test(symbol) ? "" : symbol;
+  if (value < 1) {
+    return `<${prefix}1`;
+  }
+  return `${prefix}${
+    value < 1000
+      ? Math.round(value)
+      : value.toLocaleString(undefined, {
+          notation: "compact",
+          maximumFractionDigits: value < 100_000 ? 1 : 0,
+        })
+  }`;
+}
+
+const spendingViews: { id: SpendingView; label: string; icon: string }[] = [
+  { id: "chart", label: "Chart", icon: "M4 4v16h16M7.5 14.5l3.5-4 3 2.5 5-6" },
+  {
+    id: "calendar",
+    label: "Calendar",
+    icon: "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4",
+  },
+  { id: "table", label: "Table", icon: "M4 5.5h16v13H4zM4 10h16M4 14.2h16M10 5.5v13" },
+];
+
 function periodName(period: Period): string {
   return period === "week" ? "this week" : period === "month" ? "this month" : "this year";
 }
@@ -175,28 +212,6 @@ function changeLabel(current: number, previous: number): string {
   const percentage = ((current - previous) / Math.abs(previous)) * 100;
   const sign = percentage > 0 ? "+" : "";
   return `${sign}${percentage.toFixed(1)}% vs previous period`;
-}
-
-function createChartBuckets(period: Period): ChartBucket[] {
-  const labels =
-    period === "week"
-      ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-      : period === "month"
-        ? ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"]
-        : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-  return labels.map((label) => ({ label, income: 0, expense: 0 }));
-}
-
-function getBucketIndex(transaction: Transaction, period: Period): number {
-  const date = parseDate(transaction.transaction_date);
-  if (period === "week") {
-    return (date.getDay() + 6) % 7;
-  }
-  if (period === "month") {
-    return Math.min(Math.floor((date.getDate() - 1) / 7), 4);
-  }
-  return date.getMonth();
 }
 
 function downloadSummary(summary: Record<string, string>) {
@@ -254,47 +269,144 @@ async function fetchOverview(userId: number): Promise<OverviewData> {
   };
 }
 
-function SummaryCard({
-  label,
-  value,
-  note,
-  accent,
-  mark,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  accent: string;
-  mark: string;
-}) {
-  return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-            {value}
-          </p>
-        </div>
-        <span
-          className="flex size-10 items-center justify-center rounded-xl text-sm font-bold"
-          style={{ backgroundColor: `${accent}22`, color: accent }}
-          aria-hidden="true"
-        >
-          {mark}
-        </span>
-      </div>
-      <p className="mt-3 text-xs" style={{ color: accent }}>
-        {note}
-      </p>
-    </article>
+const DAY_MS = 86_400_000;
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Whole calendar days between two dates; rounding absorbs daylight-saving shifts. */
+function daysBetween(from: Date, to: Date): number {
+  return Math.round(
+    (startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY_MS,
   );
 }
 
-export function OverviewDashboard({ user }: { user: User }) {
-  const [period, setPeriod] = useState<Period>("month");
-  const [data, setData] = useState<OverviewData | null>(null);
-  const [loading, setLoading] = useState(true);
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+function shortDate(date: Date): string {
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function runningTotal(values: number[], start = 0): number[] {
+  const totals = [start];
+  values.forEach((value) => totals.push(totals[totals.length - 1] + value));
+  return totals;
+}
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+function bucketSlots(
+  period: Period,
+  range: DateRange,
+): { label: string; fullLabel: string }[] {
+  if (period === "year") {
+    return Array.from({ length: 12 }, (_, month) => {
+      const date = new Date(range.start.getFullYear(), month, 1);
+      return {
+        label: date.toLocaleDateString(undefined, { month: "short" }),
+        fullLabel: date.toLocaleDateString(undefined, {
+          month: "long",
+          year: "numeric",
+        }),
+      };
+    });
+  }
+
+  const length =
+    period === "week"
+      ? 7
+      : new Date(
+          range.start.getFullYear(),
+          range.start.getMonth() + 1,
+          0,
+        ).getDate();
+  return Array.from({ length }, (_, day) => {
+    const date = addDays(range.start, day);
+    return {
+      label:
+        period === "week"
+          ? date.toLocaleDateString(undefined, { weekday: "short" })
+          : String(date.getDate()),
+      fullLabel: date.toLocaleDateString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }),
+    };
+  });
+}
+
+type CategoryRow = {
+  key: string;
+  /** The donut slice this row belongs to; small categories share one slice. */
+  sliceKey: string;
+  name: string;
+  color: string;
+  amount: number;
+  count: number;
+  subcategories: { name: string; amount: number; count: number }[];
+  latest: { transaction: Transaction; amount: number }[];
+};
+
+const OTHER_SLICE = "other";
+const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-sm";
+
+function Delta({
+  current,
+  previous,
+  upIsGood = true,
+}: {
+  current: number;
+  previous: number;
+  upIsGood?: boolean;
+}) {
+  const tone =
+    current === previous || previous === 0
+      ? "text-slate-500"
+      : current > previous === upIsGood
+        ? "text-emerald-700"
+        : "text-rose-700";
+  return (
+    <span className={`mt-1 block text-xs ${tone}`}>
+      {changeLabel(current, previous)}
+    </span>
+  );
+}
+
+function LegendKey({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-slate-500">
+      <i
+        className="h-0.5 w-3.5 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+      {label}
+    </span>
+  );
+}
+
+export function OverviewDashboard({
+  user,
+  refreshKey,
+  onViewTransactions,
+  onViewInsights,
+}: {
+  user: User;
+  /** Changes when a transaction was added elsewhere, to load the numbers again. */
+  refreshKey: number;
+  onViewTransactions: () => void;
+  onViewInsights: () => void;
+}) {
+  const [period, setPeriod] = useCachedState<Period>("overview:period", "month");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [spendingView, setSpendingView] = useCachedState<SpendingView>("overview:view", "calendar");
+  const [data, setData] = useCachedState<OverviewData | null>("overview", null);
+  const [loading, setLoading] = useState(() => !isPageCached("overview"));
   const [error, setError] = useState<string | null>(null);
 
   async function loadOverview() {
@@ -341,7 +453,7 @@ export function OverviewDashboard({ user }: { user: User }) {
     return () => {
       cancelled = true;
     };
-  }, [user.id]);
+  }, [user.id, refreshKey, setData]);
 
   const report = useMemo(() => {
     if (!data) {
@@ -359,7 +471,13 @@ export function OverviewDashboard({ user }: { user: User }) {
     const targetCurrency = data.currencies.find(
       (currency) => currency.id === targetCurrencyId,
     );
-    const currencyCode = targetCurrency?.code ?? "USD";
+    const storedCurrencyCode = targetCurrency?.code.trim().toUpperCase() ?? "";
+    const currencyNameCode = targetCurrency?.name.trim().toUpperCase() ?? "";
+    const currencyCode = /^[A-Z]{3}$/.test(storedCurrencyCode)
+      ? storedCurrencyCode
+      : /^[A-Z]{3}$/.test(currencyNameCode)
+        ? currencyNameCode
+        : storedCurrencyCode || "USD";
     const currencySymbol = targetCurrency?.symbol ?? "$";
     const hasValidCurrencyCode = /^[A-Z]{3}$/i.test(currencyCode);
     const currencyLabel = hasValidCurrencyCode
@@ -381,127 +499,253 @@ export function OverviewDashboard({ user }: { user: User }) {
         date,
       );
 
-    const totalByKind = (transactions: Transaction[], predicate: (transaction: Transaction) => boolean) =>
-      transactions.reduce((total, transaction) => {
-        if (!predicate(transaction)) {
-          return total;
+    const entries = data.transactions.map((transaction) => {
+      const date = parseDate(transaction.transaction_date);
+      return {
+        transaction,
+        date,
+        income: isIncome(transaction),
+        expense: isExpense(transaction),
+        // Amounts without an exchange rate are left out of every total.
+        amount:
+          amountInTarget(
+            Number(transaction.amount),
+            transaction.currency_id,
+            date,
+          ) ?? 0,
+      };
+    });
+    const currentEntries = entries.filter((entry) =>
+      isWithin(entry.transaction.transaction_date, range),
+    );
+    const previousEntries = entries.filter((entry) =>
+      isWithin(entry.transaction.transaction_date, previous),
+    );
+
+    const dayCount = daysBetween(range.start, range.end) + 1;
+    const dailyTotals = (
+      source: typeof entries,
+      start: Date,
+      kind: "income" | "expense",
+    ) => {
+      const days = Array.from({ length: dayCount }, () => 0);
+      source.forEach((entry) => {
+        const day = daysBetween(start, entry.date);
+        if (entry[kind] && day >= 0 && day < dayCount) {
+          days[day] += entry.amount;
         }
-        const converted = amountInTarget(
-          Number(transaction.amount),
-          transaction.currency_id,
-          parseDate(transaction.transaction_date),
-        );
-        return total + (converted ?? 0);
-      }, 0);
-
-    const currentTransactions = data.transactions.filter((transaction) =>
-      isWithin(transaction.transaction_date, range),
-    );
-    const previousTransactions = data.transactions.filter((transaction) =>
-      isWithin(transaction.transaction_date, previous),
+      });
+      return days;
+    };
+    const dailyIncome = dailyTotals(currentEntries, range.start, "income");
+    const dailyExpenses = dailyTotals(currentEntries, range.start, "expense");
+    const previousDailyExpenses = dailyTotals(
+      previousEntries,
+      previous.start,
+      "expense",
     );
 
-    const income = totalByKind(currentTransactions, isIncome);
-    const expenses = totalByKind(currentTransactions, isExpense);
-    const previousIncome = totalByKind(previousTransactions, isIncome);
-    const previousExpenses = totalByKind(previousTransactions, isExpense);
+    const income = sum(dailyIncome);
+    const expenses = sum(dailyExpenses);
+    const previousIncome = sum(
+      dailyTotals(previousEntries, previous.start, "income"),
+    );
+    const previousExpenses = sum(previousDailyExpenses);
     const savings = income - expenses;
     const savingsRate = income > 0 ? (savings / income) * 100 : 0;
 
-    const balanceAt = (through: Date) => {
-      const openingBalance = data.accounts
-        .filter(
-          (account) =>
-            account.is_active &&
-            parseDate(account.opening_balance_date) <= through,
-        )
-        .reduce((total, account) => {
-          const converted = amountInTarget(
-            Number(account.opening_balance),
-            account.currency_id,
-            parseDate(account.opening_balance_date),
-          );
-          return total + (converted ?? 0);
-        }, 0);
+    const activeAccounts = data.accounts.filter((account) => account.is_active);
+    /** The same rule as each account's own balance: every movement counts, whatever its day. */
+    const movement = (accountId: number | null, date: Date, amount: number) =>
+      activeAccounts.some((account) => account.id === accountId) ? [{ date, amount }] : [];
+    const openings = activeAccounts.map((account) => {
+      const openingDate = parseDate(account.opening_balance_date);
+      const amount = amountInTarget(Number(account.opening_balance), account.currency_id, openingDate) ?? 0;
+      // Money that moved earlier came out of the opening amount, so the trend starts with it.
+      const date = entries.reduce(
+        (earliest, entry) =>
+          [entry.transaction.account_id, entry.transaction.transfer_account_id].includes(account.id) && entry.date < earliest
+            ? entry.date
+            : earliest,
+        openingDate,
+      );
+      return { date, amount };
+    });
+    const balanceChanges = [
+      ...openings,
+      ...entries.flatMap(({ transaction, date, income: isIn, expense: isOut, amount }) => {
+        if (isIn || isOut) return movement(transaction.account_id, date, isIn ? amount : -amount);
+        if (!transaction.type.toLowerCase().includes("transfer")) return [];
+        const destination = data.accounts.find((account) => account.id === transaction.transfer_account_id);
+        const received = destination && transaction.transfer_amount
+          ? (amountInTarget(Number(transaction.transfer_amount), destination.currency_id, date) ?? 0)
+          : amount;
+        return [
+          ...movement(transaction.account_id, date, -amount),
+          ...movement(transaction.transfer_account_id, date, received),
+        ];
+      }),
+    ];
+    const previousBalance = sum(
+      balanceChanges
+        .filter((change) => change.date < range.start)
+        .map((change) => change.amount),
+    );
+    const dailyBalance = dailyIncome.map(() => 0);
+    balanceChanges.forEach((change) => {
+      if (change.date >= range.start && change.date <= range.end) {
+        dailyBalance[daysBetween(range.start, change.date)] += change.amount;
+      }
+    });
+    const balanceTrend = runningTotal(dailyBalance, previousBalance);
+    const balance = balanceTrend[balanceTrend.length - 1];
+    // Running totals include the opening value, so even day one draws a line.
+    const trendLabels = [
+      "Start",
+      ...dailyIncome.map((_, day) => shortDate(addDays(range.start, day))),
+    ];
 
-      const accountActivity = data.transactions.reduce((total, transaction) => {
-        const transactionDate = parseDate(transaction.transaction_date);
-        if (transactionDate > through || (!isIncome(transaction) && !isExpense(transaction))) {
-          return total;
+    const categoryById = new Map(
+      data.categories.map((category) => [category.id, category]),
+    );
+    const rootCategory = (id: number | null) => {
+      let category = id === null ? undefined : categoryById.get(id);
+      const seen = new Set<number>();
+      while (category?.parent_id && !seen.has(category.id)) {
+        seen.add(category.id);
+        const parent = categoryById.get(category.parent_id);
+        if (!parent) {
+          break;
         }
-        const converted = amountInTarget(
-          Number(transaction.amount),
-          transaction.currency_id,
-          transactionDate,
-        );
-        if (converted === null) {
-          return total;
-        }
-        return total + (isIncome(transaction) ? converted : -converted);
-      }, 0);
-
-      return openingBalance + accountActivity;
+        category = parent;
+      }
+      return category
+        ? { key: String(category.id), name: category.name }
+        : { key: "uncategorized", name: "Uncategorized" };
     };
 
-    const previousBalance = balanceAt(previous.end);
-    const balance = balanceAt(range.end);
-
-    const chartBuckets = createChartBuckets(period);
-    currentTransactions.forEach((transaction) => {
-      const bucket = chartBuckets[getBucketIndex(transaction, period)];
-      const converted = amountInTarget(
-        Number(transaction.amount),
-        transaction.currency_id,
-        parseDate(transaction.transaction_date),
-      );
-      if (!bucket || converted === null) {
-        return;
-      }
-      if (isIncome(transaction)) {
-        bucket.income += converted;
-      } else if (isExpense(transaction)) {
-        bucket.expense += converted;
+    // Colours come from all-time spending, so a category keeps its colour when
+    // the period changes.
+    const allTimeTotals = new Map<string, number>();
+    entries.forEach((entry) => {
+      if (entry.expense) {
+        const { key } = rootCategory(entry.transaction.category_id);
+        allTimeTotals.set(key, (allTimeTotals.get(key) ?? 0) + entry.amount);
       }
     });
+    const colorByCategory = new Map(
+      [...allTimeTotals]
+        .sort((left, right) => right[1] - left[1])
+        .slice(0, categoryColors.length)
+        .map(([key], index) => [key, categoryColors[index]]),
+    );
 
-    const categoryNames = new Map(
-      data.categories.map((category) => [category.id, category.name]),
+    const rowsByKey = new Map<string, CategoryRow>();
+    currentEntries
+      .filter((entry) => entry.expense && entry.amount > 0)
+      .sort((left, right) => right.date.getTime() - left.date.getTime())
+      .forEach(({ transaction, amount }) => {
+        const root = rootCategory(transaction.category_id);
+        const color = colorByCategory.get(root.key);
+        const row: CategoryRow = rowsByKey.get(root.key) ?? {
+          key: root.key,
+          sliceKey: color ? root.key : OTHER_SLICE,
+          name: root.name,
+          color: color ?? otherColor,
+          amount: 0,
+          count: 0,
+          subcategories: [],
+          latest: [],
+        };
+        rowsByKey.set(root.key, row);
+        row.amount += amount;
+        row.count += 1;
+        if (row.latest.length < 4) {
+          row.latest.push({ transaction, amount });
+        }
+        const isChild =
+          transaction.category_id !== null &&
+          String(transaction.category_id) !== root.key;
+        const name = isChild
+          ? (categoryById.get(transaction.category_id ?? 0)?.name ?? "General")
+          : "General";
+        const subcategory = row.subcategories.find(
+          (item) => item.name === name,
+        );
+        if (subcategory) {
+          subcategory.amount += amount;
+          subcategory.count += 1;
+        } else {
+          row.subcategories.push({ name, amount, count: 1 });
+        }
+      });
+    const categoryRows = [...rowsByKey.values()].sort(
+      (left, right) => right.amount - left.amount,
     );
-    const categoryTotals = new Map<string, number>();
-    currentTransactions.filter(isExpense).forEach((transaction) => {
-      const converted = amountInTarget(
-        Number(transaction.amount),
-        transaction.currency_id,
-        parseDate(transaction.transaction_date),
-      );
-      if (converted === null) {
-        return;
-      }
-      const name = transaction.category_id
-        ? categoryNames.get(transaction.category_id) ?? "Other"
-        : "Other";
-      categoryTotals.set(name, (categoryTotals.get(name) ?? 0) + converted);
+    categoryRows.forEach((row) =>
+      row.subcategories.sort((left, right) => right.amount - left.amount),
+    );
+
+    const sliceOrder = [...colorByCategory.keys(), OTHER_SLICE];
+    const slices = sliceOrder.flatMap((key) => {
+      const rows = categoryRows.filter((row) => row.sliceKey === key);
+      return rows.length
+        ? [
+            {
+              key,
+              label: key === OTHER_SLICE ? "All other" : rows[0].name,
+              color: rows[0].color,
+              value: sum(rows.map((row) => row.amount)),
+              count: sum(rows.map((row) => row.count)),
+            },
+          ]
+        : [];
     });
-    const expensesByCategory = Array.from(categoryTotals, ([name, amount]) => ({
-      name,
-      amount,
-    }))
-      .sort((left, right) => right.amount - left.amount)
-      .slice(0, 5);
-    const expenseTotal = expensesByCategory.reduce(
-      (total, category) => total + category.amount,
-      0,
+
+    const bucketOf = (date: Date) =>
+      period === "year" ? date.getMonth() : daysBetween(range.start, date);
+    const lastBucket = bucketOf(range.end);
+    const bucketEntries = bucketSlots(period, range).map((slot, index) => ({
+      ...slot,
+      entries: currentEntries.filter((entry) => bucketOf(entry.date) === index),
+    }));
+    const bucketExpenses = bucketEntries.map((bucket) =>
+      sum(
+        bucket.entries
+          .filter((entry) => entry.expense)
+          .map((entry) => entry.amount),
+      ),
     );
-    let gradientPosition = 0;
-    const donutGradient = expensesByCategory.length
-      ? `conic-gradient(${expensesByCategory
-          .map((category, index) => {
-            const start = gradientPosition;
-            gradientPosition += (category.amount / expenseTotal) * 100;
-            return `${chartColors[index % chartColors.length]} ${start}% ${gradientPosition}%`;
-          })
-          .join(", ")})`
-      : "#e2e8f0";
+    const buckets: SpendingBucket[] = bucketEntries.map((bucket, index) => ({
+      label: bucket.label,
+      fullLabel: bucket.fullLabel,
+      income: sum(
+        bucket.entries
+          .filter((entry) => entry.income)
+          .map((entry) => entry.amount),
+      ),
+      expense: bucketExpenses[index],
+      average:
+        index <= lastBucket
+          ? sum(bucketExpenses.slice(0, index + 1)) / (index + 1)
+          : null,
+      segments: slices.flatMap((slice) => {
+        const value = sum(
+          bucket.entries
+            .filter((entry) => {
+              const { key } = rootCategory(entry.transaction.category_id);
+              return (
+                entry.expense &&
+                (colorByCategory.has(key) ? key : OTHER_SLICE) === slice.key
+              );
+            })
+            .map((entry) => entry.amount),
+        );
+        return value > 0
+          ? [{ key: slice.key, label: slice.label, color: slice.color, value }]
+          : [];
+      }),
+    }));
 
     const activeBudgets = data.budgets
       .filter(
@@ -552,6 +796,9 @@ export function OverviewDashboard({ user }: { user: User }) {
         (bill) => !bill.is_paid && parseDate(bill.due_date) >= today,
       )
       .sort((left, right) => left.due_date.localeCompare(right.due_date));
+    const latestTransactions = [...data.transactions]
+      .sort((left, right) => right.transaction_date.localeCompare(left.transaction_date))
+      .slice(0, 5);
 
     return {
       range,
@@ -559,7 +806,6 @@ export function OverviewDashboard({ user }: { user: User }) {
       currencySymbol,
       currencyLabel,
       hasValidCurrencyCode,
-      targetCurrencyId,
       balance,
       previousBalance,
       income,
@@ -568,15 +814,22 @@ export function OverviewDashboard({ user }: { user: User }) {
       previousExpenses,
       savings,
       savingsRate,
-      chartBuckets,
-      expensesByCategory,
-      expenseTotal,
-      donutGradient,
+      trendLabels,
+      balanceTrend,
+      incomeTrend: runningTotal(dailyIncome),
+      expenseTrend: runningTotal(dailyExpenses),
+      previousExpenseTrend: runningTotal(previousDailyExpenses),
+      buckets,
+      slices,
+      categoryRows,
       activeBudgets,
       activeGoals,
       upcomingBills,
+      latestTransactions,
     };
   }, [data, period, user.settings?.default_currency_id]);
+
+  const categoryPage = usePagination(report?.categoryRows ?? [], "overview:categories");
 
   function exportReport() {
     if (!report) {
@@ -593,25 +846,25 @@ export function OverviewDashboard({ user }: { user: User }) {
     });
   }
 
-  if (loading) {
+  if (loading && !data) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-600 shadow-sm">
+      <div className={`${cardClass} p-8 text-sm text-slate-500`}>
         Loading your financial overview...
       </div>
     );
   }
 
-  if (error || !report) {
+  if (!report) {
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700"
+        className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700"
       >
         <p>{error ?? "No report data is available."}</p>
         <button
           type="button"
           onClick={() => void loadOverview()}
-          className="mt-4 rounded-lg border border-red-200 px-3 py-2 font-semibold hover:bg-red-100"
+          className="mt-4 rounded-lg border border-rose-200 px-3 py-2 font-semibold hover:bg-rose-100"
         >
           Try again
         </button>
@@ -619,12 +872,20 @@ export function OverviewDashboard({ user }: { user: User }) {
     );
   }
 
-  const chartMax = Math.max(
-    1,
-    ...report.chartBuckets.flatMap((bucket) => [bucket.income, bucket.expense]),
-  );
+  const money = (value: number) =>
+    formatMoney(value, report.currencyCode, report.currencySymbol);
+  // Small tiles shorten very large amounts; the full figure stays in the title.
+  const tileMoney = (value: number) =>
+    Math.abs(value) >= 1_000_000
+      ? value.toLocaleString(undefined, {
+          notation: "compact",
+          maximumFractionDigits: 1,
+        })
+      : Math.round(value).toLocaleString();
+  const percentOfExpenses = (value: number) =>
+    `${report.expenses > 0 ? ((value / report.expenses) * 100).toFixed(1) : "0.0"}%`;
   const periodCaption = `${report.range.start.toLocaleDateString()} - ${report.range.end.toLocaleDateString()}`;
-  const savingsTone = report.savings >= 0 ? "#ff914d" : "#fb7185";
+  const bucketUnit = period === "year" ? "month" : "day";
   const topBudget = report.activeBudgets[0];
   const topGoal = report.activeGoals[0];
   const upcomingBill = report.upcomingBills[0];
@@ -640,28 +901,52 @@ export function OverviewDashboard({ user }: { user: User }) {
         ? `${upcomingBill.name} is due on ${parseDate(upcomingBill.due_date).toLocaleDateString()}.`
         : "Add a budget or savings goal to get a more personal financial snapshot.";
 
+  const selectedRow = report.categoryRows.find(
+    (row) => row.key === selectedCategory,
+  );
+  const focusedSlice =
+    selectedRow?.sliceKey ??
+    report.slices.find((slice) => slice.key === selectedCategory)?.key ??
+    null;
+  // A category without spending in this period leaves the calendar unfiltered.
+  const shownSlice = report.slices.find((slice) => slice.key === focusedSlice);
+  const toggleCategory = (key: string) =>
+    setSelectedCategory((current) => (current === key ? null : key));
+
   return (
-    <div className="mx-auto max-w-[1500px] space-y-5">
+    <div className="isolate mx-auto max-w-[1500px] space-y-4 text-slate-900">
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-700">
+          <p>These numbers may be out of date. {error}</p>
+          <button
+            type="button"
+            onClick={() => void loadOverview()}
+            className="rounded-lg border border-rose-200 px-3 py-1.5 font-semibold hover:bg-rose-100"
+          >
+            Try again
+          </button>
+        </div>
+      )}
       <header className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             Welcome back, {user.name.split(" ")[0]}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Here&apos;s your financial snapshot and cashflow performance.
+            {periodCaption} · {report.currencyLabel}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded-xl border border-slate-200 bg-white p-1">
+          <div className="flex rounded-xl border border-slate-200 bg-surface p-1 shadow-sm">
             {(["week", "month", "year"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => setPeriod(value)}
                 aria-pressed={period === value}
-                className={`rounded-lg px-3 py-2 text-xs font-medium capitalize transition ${
+                className={`rounded-lg px-3 py-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
                   period === value
-                    ? "bg-indigo-100 text-indigo-700"
+                    ? "bg-orange-50 text-orange-700"
                     : "text-slate-500 hover:text-slate-900"
                 }`}
               >
@@ -676,16 +961,13 @@ export function OverviewDashboard({ user }: { user: User }) {
           <button
             type="button"
             onClick={exportReport}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            className="rounded-xl border border-slate-200 bg-surface px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
           >
             Export summary
           </button>
         </div>
       </header>
 
-      <p className="text-xs text-slate-500">
-        Reporting period: {periodCaption} · {report.currencyLabel}
-      </p>
       {!report.hasValidCurrencyCode && (
         <p
           role="status"
@@ -696,170 +978,524 @@ export function OverviewDashboard({ user }: { user: User }) {
         </p>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-        <SummaryCard
-          label="Total balance"
-          value={formatMoney(report.balance, report.currencyCode, report.currencySymbol)}
-          note={changeLabel(report.balance, report.previousBalance)}
-          accent="#a78bfa"
-          mark="B"
-        />
-        <SummaryCard
-          label="Total income"
-          value={formatMoney(report.income, report.currencyCode, report.currencySymbol)}
-          note={changeLabel(report.income, report.previousIncome)}
-          accent="#ff914d"
-          mark="+"
-        />
-        <SummaryCard
-          label="Total expenses"
-          value={formatMoney(report.expenses, report.currencyCode, report.currencySymbol)}
-          note={changeLabel(report.expenses, report.previousExpenses)}
-          accent="#64748b"
-          mark="-"
-        />
-        <SummaryCard
-          label="Savings"
-          value={formatMoney(report.savings, report.currencyCode, report.currencySymbol)}
-          note={`${report.savingsRate.toFixed(1)}% savings rate`}
-          accent={savingsTone}
-          mark="%"
-        />
-      </section>
-
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(280px,0.9fr)]">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-slate-900">Income vs expenses</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Cashflow for {periodName(period)}
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
+        <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+            <div className="min-w-0">
+              <h2 className="text-sm text-slate-500">Total balance</h2>
+              <p className="mt-1 break-words text-3xl font-semibold tracking-tight">
+                {money(report.balance)}
               </p>
             </div>
-            <div className="flex gap-4 text-xs text-slate-600">
-              <span className="flex items-center gap-2">
-                <i className="size-2 rounded-full bg-[#ff914d]" />
-                Income
-              </span>
-              <span className="flex items-center gap-2">
-                <i className="size-2 rounded-full bg-slate-400" />
-                Expenses
-              </span>
-            </div>
+            <Delta current={report.balance} previous={report.previousBalance} />
           </div>
-          <div className="mt-5 h-56 w-full">
-            <svg
-              viewBox="0 0 600 220"
-              preserveAspectRatio="none"
-              role="img"
-              aria-label={`Income and expenses chart for ${periodName(period)}`}
-              className="h-full w-full"
-            >
-              {[0, 1, 2, 3].map((line) => {
-                const y = 20 + line * 48;
-                return (
-                  <line
-                    key={line}
-                    x1="0"
-                    x2="600"
-                    y1={y}
-                    y2={y}
-                    stroke="#e2e8f0"
-                    strokeDasharray="4 5"
-                  />
-                );
-              })}
-              {report.chartBuckets.map((bucket, index) => {
-                const slot = 600 / report.chartBuckets.length;
-                const center = slot * (index + 0.5);
-                const incomeHeight = (bucket.income / chartMax) * 140;
-                const expenseHeight = (bucket.expense / chartMax) * 140;
-                return (
-                  <g key={bucket.label}>
-                    <rect
-                      x={center - 24}
-                      y={180 - incomeHeight}
-                      width="20"
-                      height={incomeHeight}
-                      rx="6"
-                      fill="#ff914d"
-                    />
-                    <rect
-                      x={center + 3}
-                      y={180 - expenseHeight}
-                      width="20"
-                      height={expenseHeight}
-                      rx="6"
-                      fill="#94a3b8"
-                    />
-                    <text
-                      x={center}
-                      y="207"
-                      textAnchor="middle"
-                      fill="#64748b"
-                      fontSize="11"
-                    >
-                      {bucket.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+          <div className="mt-auto pt-3">
+            <TrendChart
+              sparkline
+              label={`Total balance ${periodName(period)}`}
+              labels={report.trendLabels}
+              height={96}
+              formatValue={money}
+              series={[
+                {
+                  label: "Balance",
+                  color: balanceColor,
+                  values: report.balanceTrend,
+                  area: true,
+                },
+              ]}
+            />
           </div>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-semibold text-slate-900">Expense breakdown</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Spending by category {periodName(period)}
-          </p>
-          <div className="mt-5 flex justify-center">
-            <div
-              className="relative flex size-36 items-center justify-center rounded-full"
-              style={{ background: report.donutGradient }}
-              role="img"
-              aria-label={`Expense total ${formatMoney(report.expenseTotal, report.currencyCode, report.currencySymbol)}`}
-            >
-              <div className="flex size-24 flex-col items-center justify-center rounded-full bg-white">
-                <span className="text-xs text-slate-500">Total</span>
-                <span className="mt-1 text-sm font-semibold text-slate-900">
-                  {formatMoney(report.expenseTotal, report.currencyCode, report.currencySymbol)}
-                </span>
-              </div>
+        <article className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-slate-900 xl:col-span-3">
+          <div>
+            <h2 className="text-sm text-orange-800">
+              {report.savings < 0 ? "Overspent" : "Savings"}
+            </h2>
+            <p className="mt-1 break-words text-2xl font-semibold tracking-tight">
+              {money(Math.abs(report.savings))}
+            </p>
+          </div>
+          <div>
+            <p className="text-sm text-orange-800">Savings rate</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight">
+              {report.income > 0 ? `${report.savingsRate.toFixed(1)}%` : "—"}
+            </p>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-orange-200">
+              <div
+                className="h-full rounded-full bg-orange-500"
+                style={{
+                  width: `${Math.max(0, Math.min(100, report.savingsRate))}%`,
+                }}
+              />
             </div>
           </div>
-          <div className="mt-5 space-y-2.5">
-            {report.expensesByCategory.length ? (
-              report.expensesByCategory.map((category, index) => (
-                <div
-                  key={category.name}
-                  className="flex items-center justify-between gap-3 text-xs"
-                >
-                  <span className="flex min-w-0 items-center gap-2 text-slate-700">
-                    <i
-                      className="size-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: chartColors[index % chartColors.length],
-                      }}
-                    />
-                    <span className="truncate">{category.name}</span>
-                  </span>
-                  <span className="shrink-0 text-slate-700">
-                    {formatMoney(category.amount, report.currencyCode, report.currencySymbol)}
-                  </span>
-                </div>
-              ))
+        </article>
+
+        <article className={`${cardClass} p-5 md:col-span-2 xl:col-span-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Income vs expenses</h2>
+            <div className="flex gap-3">
+              <LegendKey color={incomeColor} label="Income" />
+              <LegendKey color={expenseColor} label="Expenses" />
+            </div>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Running total {periodName(period)}
+          </p>
+          <div className="mt-3">
+            <TrendChart
+              label={`Running total of income and expenses ${periodName(period)}`}
+              labels={report.trendLabels}
+              height={150}
+              formatValue={money}
+              series={[
+                {
+                  label: "Income",
+                  color: incomeColor,
+                  values: report.incomeTrend,
+                  area: true,
+                },
+                {
+                  label: "Expenses",
+                  color: expenseColor,
+                  values: report.expenseTrend,
+                  area: true,
+                },
+              ]}
+            />
+          </div>
+        </article>
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-12">
+        <article className={`${cardClass} flex flex-col p-5 xl:col-span-8`}>
+          <div className="-mx-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 pb-4">
+            <h2 className="font-semibold">Spend {periodName(period)}</h2>
+            <div className="flex items-center gap-2">
+              <div
+                role="group"
+                aria-label="Spending view"
+                className="flex overflow-hidden rounded-lg border border-slate-200"
+              >
+                {spendingViews.map((view) => (
+                  <button
+                    key={view.id}
+                    type="button"
+                    onClick={() => setSpendingView(view.id)}
+                    aria-pressed={spendingView === view.id}
+                    aria-label={view.label}
+                    title={view.label}
+                    className={`flex h-9 w-10 items-center justify-center border-l border-slate-200 transition first:border-l-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 ${
+                      spendingView === view.id
+                        ? "bg-orange-50 text-orange-700"
+                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                    }`}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-[18px]">
+                      <path d={view.icon} />
+                    </svg>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={onViewInsights}
+                aria-label="Open AI Insights"
+                title="Open AI Insights"
+                className="flex h-9 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-orange-50 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[18px]">
+                  <path d="M12 3c.9 5.4 3.6 8.1 9 9-5.4.9-8.1 3.6-9 9-.9-5.4-3.6-8.1-9-9 5.4-.9 8.1-3.6 9-9Z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+            <p className="break-words text-3xl font-semibold tracking-tight">
+              {money(shownSlice?.value ?? report.expenses)}
+              {shownSlice && (
+                <span className="ml-2 text-sm font-normal tracking-normal text-slate-500">
+                  {shownSlice.label}
+                </span>
+              )}
+            </p>
+            {spendingView === "chart" && (
+              <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+                Bars are coloured by category
+                <LegendKey color={averageColor} label={`Average per ${bucketUnit}`} />
+              </p>
+            )}
+          </div>
+          <div className="mt-4 flex flex-1 flex-col">
+            {spendingView === "table" ? (
+              <div className="h-[300px] overflow-auto" tabIndex={0} role="region" aria-label="Spending table">
+                <table className="w-full text-left text-xs tabular-nums">
+                  <thead className="sticky top-0 bg-surface text-slate-500">
+                    <tr>
+                      <th scope="col" className="py-2 font-medium capitalize">{bucketUnit}</th>
+                      <th scope="col" className="py-2 text-right font-medium">Income</th>
+                      <th scope="col" className="py-2 text-right font-medium">Expenses</th>
+                      <th scope="col" className="py-2 text-right font-medium">Average so far</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {report.buckets.map((bucket) => (
+                      <tr key={bucket.fullLabel}>
+                        <th scope="row" className="py-2 font-normal text-slate-700">{bucket.fullLabel}</th>
+                        <td className="py-2 text-right">{money(bucket.income)}</td>
+                        <td className="py-2 text-right">{money(bucket.expense)}</td>
+                        <td className="py-2 text-right">{bucket.average === null ? "—" : money(bucket.average)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : spendingView === "calendar" ? (
+              <SpendingCalendar
+                key={period}
+                label={`Spending by ${bucketUnit} ${periodName(period)}`}
+                buckets={report.buckets}
+                columns={period === "year" ? 4 : 7}
+                focusedKey={shownSlice?.key ?? null}
+                formatValue={money}
+                formatTile={(value) =>
+                  shortMoney(value, report.currencySymbol)
+                }
+              />
+            ) : report.expenses > 0 ? (
+              <SpendingChart
+                key={period}
+                label={`Spending by ${bucketUnit} ${periodName(period)}`}
+                buckets={report.buckets}
+                averageLabel={`Average per ${bucketUnit}`}
+                focusedKey={focusedSlice}
+                formatValue={money}
+                height={300}
+              />
             ) : (
-              <p className="text-xs text-slate-500">
+              <p className="flex h-[300px] items-center justify-center text-sm text-slate-500">
                 No expenses recorded {periodName(period)}.
               </p>
             )}
           </div>
         </article>
+
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+          <article className={`${cardClass} p-5`}>
+            <h2 className="border-b border-slate-200 pb-3 text-sm font-semibold">
+              Money in and out
+            </h2>
+            <dl className="mt-3 grid grid-cols-2 gap-4">
+              <div className="min-w-0">
+                <dt className="text-xs text-slate-500">Income</dt>
+                <dd>
+                  <span
+                    title={money(report.income)}
+                    className="block truncate text-2xl font-semibold tracking-tight"
+                  >
+                    {tileMoney(report.income)}
+                  </span>
+                  <Delta current={report.income} previous={report.previousIncome} />
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-slate-500">Expenses</dt>
+                <dd>
+                  <span
+                    title={money(report.expenses)}
+                    className="block truncate text-2xl font-semibold tracking-tight"
+                  >
+                    {tileMoney(report.expenses)}
+                  </span>
+                  <Delta
+                    current={report.expenses}
+                    previous={report.previousExpenses}
+                    upIsGood={false}
+                  />
+                </dd>
+              </div>
+            </dl>
+          </article>
+
+          <article className={`${cardClass} p-5`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Spending pace</h2>
+              <div className="flex gap-3">
+                <LegendKey color={expenseColor} label="Now" />
+                <LegendKey color={previousColor} label="Previous" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <TrendChart
+                label={`Spending pace ${periodName(period)} compared with the previous period`}
+                labels={report.trendLabels}
+                height={156}
+                formatValue={money}
+                series={[
+                  {
+                    label: "Previous period",
+                    color: previousColor,
+                    values: report.previousExpenseTrend,
+                    muted: true,
+                  },
+                  {
+                    label: "This period",
+                    color: expenseColor,
+                    values: report.expenseTrend,
+                    area: true,
+                  },
+                ]}
+              />
+            </div>
+          </article>
+        </div>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="grid gap-4 xl:grid-cols-12">
+        <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Category distribution</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Select a category to highlight it across the charts
+              </p>
+            </div>
+            {focusedSlice && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              >
+                Show all
+              </button>
+            )}
+          </div>
+          <div className="my-auto py-6">
+            <CategoryDonut
+              slices={report.slices}
+              focusedKey={focusedSlice}
+              onSelect={toggleCategory}
+            >
+              {(activeKey) => {
+                const slice = report.slices.find((item) => item.key === activeKey);
+                return (
+                  <>
+                    <span className="max-w-full truncate text-xs text-slate-500">
+                      {slice?.label ?? "Total spent"}
+                    </span>
+                    <span className="mt-1 max-w-full break-words text-lg font-semibold leading-tight tracking-tight">
+                      {money(slice?.value ?? report.expenses)}
+                    </span>
+                    <span className="mt-1 text-xs text-slate-500">
+                      {slice
+                        ? `${percentOfExpenses(slice.value)} · ${slice.count} txn${slice.count === 1 ? "" : "s"}`
+                        : `${report.categoryRows.length} categor${report.categoryRows.length === 1 ? "y" : "ies"}`}
+                    </span>
+                  </>
+                );
+              }}
+            </CategoryDonut>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            {report.slices.map((slice) => (
+              <button
+                key={slice.key}
+                type="button"
+                aria-pressed={focusedSlice === slice.key}
+                onClick={() =>
+                  setSelectedCategory(
+                    focusedSlice === slice.key ? null : slice.key,
+                  )
+                }
+                className={`flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                  focusedSlice === slice.key
+                    ? "border-orange-200 bg-orange-50 text-orange-800"
+                    : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <i
+                  className="size-2.5 shrink-0 rounded-[3px]"
+                  style={{ backgroundColor: slice.color }}
+                />
+                <span className="truncate">{slice.label}</span>
+              </button>
+            ))}
+          </div>
+        </article>
+
+        <article className={`${cardClass} flex flex-col p-5 xl:col-span-7`}>
+          <h2 className="font-semibold">All categories</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Open a category to see what is inside
+          </p>
+          {report.categoryRows.length ? (
+            <ul key={categoryPage.page} className="-mr-2 mt-4 max-h-[460px] space-y-2 overflow-y-auto pr-2">
+              {categoryPage.pageItems.map((row) => {
+                const open = selectedCategory === row.key;
+                return (
+                  <li
+                    key={row.key}
+                    className={`rounded-xl border bg-slate-50 transition-colors ${open ? "border-orange-200" : "border-slate-200"}`}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => toggleCategory(row.key)}
+                      className="w-full rounded-xl px-4 py-3 text-left transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400"
+                    >
+                      <span className="flex items-center gap-2.5 text-sm">
+                        <i
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: row.color }}
+                        />
+                        <span className="min-w-0 flex-1 truncate font-medium">
+                          {row.name}
+                          <span className="ml-2 text-xs font-normal text-slate-500">
+                            {row.count} txn{row.count === 1 ? "" : "s"}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs tabular-nums text-slate-500">
+                          {percentOfExpenses(row.amount)}
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">
+                          {money(row.amount)}
+                        </span>
+                      </span>
+                      <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-slate-200">
+                        <span
+                          className="block h-full rounded-full"
+                          style={{
+                            width: percentOfExpenses(row.amount),
+                            backgroundColor: row.color,
+                          }}
+                        />
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="space-y-4 border-t border-slate-200 px-4 py-3 text-xs">
+                        {row.subcategories.length > 1 && (
+                          <div>
+                            <h3 className="text-slate-500">Subcategories</h3>
+                            <ul className="mt-1.5 space-y-1.5">
+                              {row.subcategories.map((subcategory) => (
+                                <li
+                                  key={subcategory.name}
+                                  className="flex items-center gap-3"
+                                >
+                                  <span className="min-w-0 flex-1 truncate">
+                                    {subcategory.name}
+                                    <span className="ml-2 text-slate-500">
+                                      {subcategory.count} txn
+                                      {subcategory.count === 1 ? "" : "s"}
+                                    </span>
+                                  </span>
+                                  <span className="tabular-nums text-slate-500">
+                                    {((subcategory.amount / row.amount) * 100).toFixed(1)}%
+                                  </span>
+                                  <span className="font-medium tabular-nums">
+                                    {money(subcategory.amount)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="text-slate-500">Latest transactions</h3>
+                          <ul className="mt-1.5 space-y-1.5">
+                            {row.latest.map(({ transaction, amount }) => (
+                              <li
+                                key={transaction.id}
+                                className="flex items-center gap-3"
+                              >
+                                <span className="min-w-0 flex-1 truncate">
+                                  {transaction.description || row.name}
+                                </span>
+                                <span className="text-slate-500">
+                                  {shortDate(parseDate(transaction.transaction_date))}
+                                </span>
+                                <span className="font-medium tabular-nums">
+                                  {money(amount)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="flex flex-1 items-center justify-center py-10 text-sm text-slate-500">
+              No expenses recorded {periodName(period)}.
+            </p>
+          )}
+          <Pagination
+            page={categoryPage.page}
+            total={report.categoryRows.length}
+            label="categories"
+            onChange={categoryPage.setPage}
+            className="mt-4 !px-0 !pb-0"
+          />
+        </article>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="font-semibold text-slate-900">Recent transactions</h2>
+            <p className="mt-1 text-xs text-slate-500">Your latest account activity</p>
+          </div>
+        </div>
+        {report.latestTransactions.length ? (
+          <ul className="divide-y divide-slate-100">
+            {report.latestTransactions.map((transaction) => {
+              const income = isIncome(transaction);
+              const category = data?.categories.find((item) => item.id === transaction.category_id)?.name;
+              const account = data?.accounts.find((item) => item.id === transaction.account_id)?.name;
+              const currency = data?.currencies.find((item) => item.id === transaction.currency_id);
+              const direction = income ? "+" : isExpense(transaction) ? "−" : "";
+              return (
+                <li key={transaction.id} className="flex items-center gap-3 px-5 py-4 transition hover:bg-slate-50 sm:gap-4">
+                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${income ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`} aria-hidden="true">
+                    {income ? "↙" : isExpense(transaction) ? "↗" : "↔"}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-slate-900">
+                      {transaction.description || category || (income ? "Income" : "Transaction")}
+                    </span>
+                    <span className="mt-1 block truncate text-xs text-slate-500">
+                      {[category, account, parseDate(transaction.transaction_date).toLocaleDateString()].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-sm font-semibold tabular-nums ${income ? "text-emerald-700" : "text-slate-900"}`}>
+                    {direction}{formatMoney(Number(transaction.amount), currency?.code ?? "", currency?.symbol ?? "")}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="px-5 py-9 text-center">
+            <p className="text-sm font-medium text-slate-700">No transactions yet</p>
+            <p className="mt-1 text-xs text-slate-500">Add your first transaction to start seeing account activity here.</p>
+          </div>
+        )}
+        {report.latestTransactions.length > 0 && (
+          <div className="border-t border-slate-100 px-5 py-3 text-right">
+            <button type="button" onClick={onViewTransactions} className="text-sm font-semibold text-orange-700 hover:text-orange-800">
+              View all transactions <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <article className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="font-semibold text-slate-900">Budget progress</h2>
@@ -884,9 +1520,9 @@ export function OverviewDashboard({ user }: { user: User }) {
                         {formatMoney(amount, report.currencyCode, report.currencySymbol)}
                       </span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-[#ffad25]"
+                        className="h-full rounded-full bg-orange-500"
                         style={{ width: `${percent}%` }}
                       />
                     </div>
@@ -901,7 +1537,7 @@ export function OverviewDashboard({ user }: { user: User }) {
           </div>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="font-semibold text-slate-900">Savings goals</h2>
@@ -932,7 +1568,7 @@ export function OverviewDashboard({ user }: { user: User }) {
                     </div>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
                       <div
-                        className="h-full rounded-full bg-[#ff914d]"
+                        className="h-full rounded-full bg-emerald-500"
                         style={{ width: `${percent}%` }}
                       />
                     </div>
@@ -951,9 +1587,9 @@ export function OverviewDashboard({ user }: { user: User }) {
           </div>
         </article>
 
-        <article className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className={`${cardClass} flex flex-col justify-between p-5`}>
           <div>
-            <span className="inline-flex rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">
+            <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
               Your snapshot
             </span>
             <h2 className="mt-4 text-lg font-semibold text-slate-900">
@@ -997,3 +1633,4 @@ export function OverviewDashboard({ user }: { user: User }) {
     </div>
   );
 }
+

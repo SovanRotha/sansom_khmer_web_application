@@ -8,11 +8,18 @@ import type {
   FinancialAccountType,
   FinancialInstitution,
   ApiCollection,
+  UsdCurrencyRatesResponse,
+  CurrencyConversion,
 } from "./types";
 
 export const currenciesApi = createResourceApi<Currency>("/currencies");
-export const exchangeRatesApi =
-  createResourceApi<ExchangeRate>("/exchange-rates");
+const exchangeRatesResourceApi = createResourceApi<ExchangeRate>("/exchange-rates");
+export const exchangeRatesApi = {
+  ...exchangeRatesResourceApi,
+  usdRates: () => apiRequest<UsdCurrencyRatesResponse>("/exchange-rates/usd"),
+  convert: async (input: { from: string; to: string; amount: number }) =>
+    (await apiRequest<ApiResource<CurrencyConversion>>("/exchange-rates/convert", { method: "POST", body: input })).data,
+};
 const financialInstitutionsResourceApi =
   createResourceApi<FinancialInstitution>("/financial-institutions");
 export const financialInstitutionsApi = {

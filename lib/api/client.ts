@@ -1,3 +1,4 @@
+import { clearPageCache } from "../page-cache";
 import type { ApiValidationErrors } from "./types";
 
 const API_BASE_URL =
@@ -33,6 +34,9 @@ export function setAuthToken(token: string | null): void {
   if (typeof window === "undefined") {
     return;
   }
+
+  // Signing in or out: the next person must not see these records.
+  clearPageCache();
 
   if (token) {
     window.localStorage.setItem(TOKEN_KEY, token);

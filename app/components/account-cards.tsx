@@ -1,0 +1,286 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import { getStorageUrl, transactionsApi, type FinancialAccount, type Transaction } from "@/lib/api";
+import { accountMoneyParts, accountMovements, formatAccountMoney } from "@/lib/accounts";
+import { formatRecordDate, parseRecordDate } from "@/lib/dates";
+import { useCachedState } from "@/lib/page-cache";
+import type { TransactionType } from "./quick-add";
+
+const typeDetails: Record<string, { icon: string; label: string }> = {
+  cash: { icon: "💵", label: "Cash" },
+  bank: { icon: "🏦", label: "Bank account" },
+  checking: { icon: "🏦", label: "Checking account" },
+  savings: { icon: "🌱", label: "Normal savings" },
+  fixed_savings: { icon: "🔒", label: "Fixed savings" },
+  credit_card: { icon: "💳", label: "Credit card" },
+  investment: { icon: "📈", label: "Investment account" },
+  wallet: { icon: "👛", label: "Digital wallet" },
+  loan: { icon: "🧾", label: "Loan" },
+};
+const LATEST = 3;
+const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
+
+function Money({ amount, account, className }: { amount: number; account: FinancialAccount; className: string }) {
+  const { sign, before, whole, fraction, after } = accountMoneyParts(amount, account);
+  return (
+    <span className={`font-semibold tracking-tight tabular-nums ${className}`}>
+      {sign}
+      {before}
+      {whole}
+      <span className="text-[0.6em] text-slate-500">
+        {fraction}
+        {after}
+      </span>
+    </span>
+  );
+}
+
+/** The balance, and for a moment by how much it has just changed. */
+function Balance({ account }: { account: FinancialAccount }) {
+  const balance = account.current_balance;
+  const [last, setLast] = useState({ balance, change: 0 });
+  if (last.balance !== balance) {
+    const change = typeof balance === "number" && typeof last.balance === "number" ? balance - last.balance : 0;
+    setLast({ balance, change });
+  }
+
+  if (typeof balance !== "number") {
+    return <p className="text-sm text-slate-500">{balance === null ? "Needs an exchange rate" : "Loading…"}</p>;
+  }
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <Money amount={balance} account={account} className={`text-4xl ${balance < 0 ? "text-red-600" : "text-slate-950"}`} />
+      {last.change !== 0 && (
+        <span
+          key={balance}
+          role="status"
+          className={`balance-change rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums ${
+            last.change > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+          }`}
+        >
+          {last.change > 0 ? "+" : ""}
+          {formatAccountMoney(last.change, account)}
+        </span>
+      )}
+    </p>
+  );
+}
+
+function FixedTerm({ account }: { account: FinancialAccount }) {
+  if (!account.matures_on) return null;
+  const start = parseRecordDate(account.opening_balance_date).getTime();
+  const end = parseRecordDate(account.matures_on).getTime();
+  const passed = Math.min(1, Math.max(0, (new Date().getTime() - start) / Math.max(1, end - start)));
+  return (
+    <div className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+      <p className="font-medium">
+        {account.is_locked ? `Locked until ${formatRecordDate(account.matures_on)}` : `Term ended ${formatRecordDate(account.matures_on)}`}
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Part of the term that has passed"
+        aria-valuenow={Math.round(passed * 100)}
+        className="mt-2 h-1.5 overflow-hidden rounded-full bg-amber-200"
+      >
+        <div className="h-full rounded-full bg-amber-700" style={{ width: `${passed * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function AccountCard({
+  account,
+  transactions,
+  onMove,
+  onEdit,
+  onDelete,
+}: {
+  account: FinancialAccount;
+  transactions: Transaction[];
+  onMove: (type: TransactionType, accountId: number) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const details = typeDetails[account.account_type] ?? typeDetails.bank;
+  const logo = getStorageUrl(account.institution?.logo);
+  const movements = accountMovements(account, transactions);
+  const now = new Date();
+  const thisMonth = movements.filter(
+    ({ date }) => date <= now && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear(),
+  );
+  const moneyIn = thisMonth.reduce((sum, { amount }) => sum + Math.max(0, amount), 0);
+  const moneyOut = thisMonth.reduce((sum, { amount }) => sum + Math.min(0, amount), 0);
+  const ending = account.account_number_masked?.replace(/[•*\s]/g, "");
+  const moves: { type: TransactionType; label: string; icon: string }[] = [
+    { type: "income", label: "Money in", icon: "M12 5v14M6 13l6 6 6-6" },
+    { type: "expense", label: "Money out", icon: "M12 19V5M6 11l6-6 6 6" },
+    { type: "transfer", label: "Transfer", icon: "M4 8h15l-4-4M20 16H5l4 4" },
+  ];
+
+  return (
+    <article
+      aria-label={account.name}
+      className={`flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm ${account.is_active ? "" : "opacity-60"}`}
+    >
+      <header className="flex items-center gap-3">
+        {logo ? (
+          <Image src={logo} alt="" width={44} height={44} unoptimized className="size-11 shrink-0 rounded-xl border border-slate-200 object-cover" />
+        ) : (
+          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-xl">
+            {details.icon}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold text-slate-950">{account.name}</h3>
+          <p className="truncate text-xs text-slate-500">
+            {[details.label, account.institution?.name, ending && `•••• ${ending}`, !account.is_active && "Not active"]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-0.5">
+          <button type="button" onClick={onEdit} aria-label={`Edit ${account.name}`} title="Edit" className={`flex size-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4.5"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" /></svg>
+          </button>
+          <button type="button" onClick={onDelete} aria-label={`Delete ${account.name}`} title="Delete" className={`flex size-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600 ${focusRing}`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4.5"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div>
+        <p className="mb-1 text-xs font-medium text-slate-500">Balance</p>
+        <Balance account={account} />
+        {typeof account.current_balance === "number" && account.current_balance < 0 && (
+          <p className="mt-2 text-sm text-red-600">
+            More has gone out than this account held. Look for repeated transactions, or edit the opening balance.
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        {moves.map(({ type, label, icon }) => {
+          const isBlocked = !account.is_active || (type !== "income" && Boolean(account.is_locked));
+          return (
+            <button
+              key={type}
+              type="button"
+              disabled={isBlocked}
+              onClick={() => onMove(type, account.id)}
+              className={`flex flex-col items-center gap-1 rounded-xl border border-slate-200 px-1 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-transparent disabled:hover:text-slate-700 ${focusRing}`}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5"><path d={icon} /></svg>
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      <FixedTerm account={account} />
+
+      <div className="mt-auto border-t border-slate-100 pt-4">
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <dt className="text-xs text-slate-500">In this month</dt>
+            <dd className={`mt-0.5 font-semibold tabular-nums ${moneyIn > 0 ? "text-emerald-700" : "text-slate-500"}`}>{moneyIn > 0 ? "+" : ""}{formatAccountMoney(moneyIn, account)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">Out this month</dt>
+            <dd className={`mt-0.5 font-semibold tabular-nums ${moneyOut < 0 ? "text-rose-700" : "text-slate-500"}`}>{formatAccountMoney(moneyOut, account)}</dd>
+          </div>
+        </dl>
+        {movements.length > 0 ? (
+          <ul aria-label="Latest transactions" className="mt-4 space-y-2.5">
+            {movements.slice(0, LATEST).map(({ transaction, amount }) => (
+              <li key={transaction.id} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate text-slate-700">
+                  {transaction.description || (transaction.type === "transfer" ? "Transfer" : amount > 0 ? "Money in" : "Money out")}
+                  <span className="ml-2 text-xs text-slate-500">{formatRecordDate(transaction.transaction_date).slice(0, 5)}</span>
+                </span>
+                <span className={`shrink-0 font-medium tabular-nums ${amount > 0 ? "text-emerald-700" : "text-slate-900"}`}>
+                  {amount > 0 ? "+" : ""}
+                  {formatAccountMoney(amount, account)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-slate-500">Nothing recorded yet.</p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Every account as a card: what is in it, what moved it, and buttons to move more. */
+export function AccountCards({
+  accounts,
+  pageAccounts,
+  ownerId,
+  onMove,
+  onEdit,
+  onDelete,
+}: {
+  accounts: FinancialAccount[];
+  pageAccounts: FinancialAccount[];
+  ownerId: number;
+  onMove: (type: TransactionType, accountId: number) => void;
+  onEdit: (accountId: number) => void;
+  onDelete: (accountId: number) => void;
+}) {
+  const [transactions, setTransactions] = useCachedState<Transaction[]>("accounts:transactions", []);
+
+  useEffect(() => {
+    let cancelled = false;
+    transactionsApi
+      .list()
+      .then((records) => {
+        if (!cancelled) setTransactions(records.filter((record) => record.user_id === ownerId));
+      })
+      // The balances come with the accounts; only the latest activity is missing.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId, setTransactions]);
+
+  const totals = new Map<number, { account: FinancialAccount; amount: number; count: number }>();
+  accounts.forEach((account) => {
+    if (!account.is_active || typeof account.current_balance !== "number") return;
+    const total = totals.get(account.currency_id) ?? { account, amount: 0, count: 0 };
+    totals.set(account.currency_id, { account, amount: total.amount + account.current_balance, count: total.count + 1 });
+  });
+
+  return (
+    <div className="space-y-4">
+      {totals.size > 0 && (
+        <dl aria-label="Total in each currency" className="flex flex-wrap gap-x-10 gap-y-4 rounded-2xl border border-slate-200 bg-surface px-5 py-4 shadow-sm">
+          {Array.from(totals.values(), ({ account, amount, count }) => (
+            <div key={account.currency_id}>
+              <dt className="text-xs font-medium text-slate-500">
+                Total {account.currency?.code} · {count} account{count === 1 ? "" : "s"}
+              </dt>
+              <dd className="mt-1">
+                <Money amount={amount} account={account} className={`text-2xl ${amount < 0 ? "text-red-600" : "text-slate-950"}`} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
+        {pageAccounts.map((account) => (
+          <AccountCard
+            key={account.id}
+            account={account}
+            transactions={transactions}
+            onMove={onMove}
+            onEdit={() => onEdit(account.id)}
+            onDelete={() => onDelete(account.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,16 +1,44 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, authApi, type User } from "@/lib/api";
 
 type AuthPanelProps = {
   onAuthenticated: (user: User) => void;
 };
 
+/**
+ * Opens and closes its field smoothly. A closed field keeps what was typed but
+ * is disabled, so it is neither required, submitted nor reachable by keyboard.
+ */
+function CollapsibleField({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <fieldset
+      disabled={!open}
+      inert={!open}
+      className={`grid min-w-0 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      }`}
+    >
+      {/* The side padding leaves room for the focus ring inside the clipped area. */}
+      <div className="-mx-1 min-h-0 overflow-hidden px-1">{children}</div>
+    </fieldset>
+  );
+}
+
 export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const registering = mode === "register";
+  // New text arrives from the side of the tab that was chosen.
+  const swapClass = `auth-swap ${registering ? "[--swap-from:1.25rem]" : "[--swap-from:-1.25rem]"}`;
+
+  function switchMode(nextMode: "login" | "register") {
+    setMode(nextMode);
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,27 +73,39 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/50">
+    <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 shadow-xl shadow-slate-200/50">
       <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-600">
         Sansom Finance
       </p>
-      <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
-        {mode === "login" ? "Welcome back" : "Create your account"}
-      </h1>
-      <p className="mt-2 text-sm leading-6 text-slate-500">
-        Sign in to manage your accounts, transactions, budgets, and goals.
-      </p>
+      <div key={mode} className={swapClass}>
+        <h1 className="text-2xl font-semibold leading-9 sm:text-3xl tracking-tight text-slate-950">
+          {registering ? "Create your account" : "Welcome back"}
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-slate-500 sm:min-h-12">
+          {registering
+            ? "Start tracking your accounts, transactions, budgets, and goals in one place."
+            : "Sign in to manage your accounts, transactions, budgets, and goals."}
+        </p>
+      </div>
 
-      <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+      <div className="relative mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+        <span
+          aria-hidden="true"
+          className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-surface shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none ${
+            registering ? "translate-x-full" : ""
+          }`}
+        />
         {(["login", "register"] as const).map((item) => (
           <button
             key={item}
             type="button"
-            onClick={() => setMode(item)}
-            className={`rounded-lg px-3 py-2 text-sm font-medium capitalize transition ${
+            disabled={submitting}
+            aria-pressed={mode === item}
+            onClick={() => switchMode(item)}
+            className={`relative rounded-lg px-3 py-2 text-sm font-medium capitalize transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
               mode === item
-                ? "bg-white text-slate-950 shadow-sm"
-                : "text-slate-500"
+                ? "text-slate-950"
+                : "text-slate-500 hover:text-slate-700"
             }`}
           >
             {item}
@@ -73,55 +113,59 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         ))}
       </div>
 
-      <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-        {mode === "register" && (
-          <label className="block text-base font-medium text-slate-700">
+      <form className="mt-6" onSubmit={handleSubmit}>
+        <CollapsibleField open={registering}>
+          <label className="block pb-4 text-base font-medium text-slate-700">
             Name
             <input
               name="name"
+              autoComplete="name"
               required
               placeholder="e.g. Alex Morgan"
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
-        )}
-        <label className="block text-base font-medium text-slate-700">
+        </CollapsibleField>
+        <label className="block pb-4 text-base font-medium text-slate-700">
           Email
           <input
             name="email"
             type="email"
+            autoComplete="email"
             required
             placeholder="e.g. alex@example.com"
             className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </label>
-        <label className="block text-base font-medium text-slate-700">
+        <label className="block pb-4 text-base font-medium text-slate-700">
           Password
           <input
             name="password"
             type="password"
+            autoComplete={registering ? "new-password" : "current-password"}
             required
             minLength={8}
             placeholder="At least 8 characters"
             className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </label>
-        {mode === "register" && (
-          <label className="block text-base font-medium text-slate-700">
+        <CollapsibleField open={registering}>
+          <label className="block pb-4 text-base font-medium text-slate-700">
             Confirm password
             <input
               name="password_confirmation"
               type="password"
+              autoComplete="new-password"
               required
               minLength={8}
               placeholder="Re-enter your password"
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
-        )}
+        </CollapsibleField>
 
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </p>
         )}
@@ -129,9 +173,11 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full overflow-hidden rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {submitting ? "Please wait..." : mode === "login" ? "Sign in" : "Register"}
+          <span key={mode} className={`block ${swapClass}`}>
+            {submitting ? "Please wait..." : registering ? "Register" : "Sign in"}
+          </span>
         </button>
       </form>
     </section>

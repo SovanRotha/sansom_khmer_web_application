@@ -5,6 +5,8 @@ export {
   setAuthToken,
 } from "./client";
 export { authApi } from "./auth";
+export { aiApi } from "./ai";
+export { notificationsApi } from "./notifications";
 export { usersApi, userProfilesApi, userSettingsApi } from "./users";
 export {
   currenciesApi,
@@ -14,6 +16,7 @@ export {
   financialInstitutionsApi,
 } from "./finance";
 export {
+  bankTransactionImportsApi,
   importedTransactionsApi,
   recurringTransactionsApi,
   transactionCategoriesApi,

@@ -59,6 +59,33 @@ export type ExchangeRate = {
   target_currency?: Currency;
 };
 
+export type UsdCurrencyRate = {
+  code: string;
+  name: string;
+  symbol: string;
+  decimal_places: number;
+  rate: number | null;
+};
+
+export type UsdCurrencyRatesResponse = {
+  data: UsdCurrencyRate[];
+  meta: {
+    base: "USD";
+    updated_at: string | null;
+    source: string;
+  };
+};
+
+export type CurrencyConversion = {
+  from: string;
+  to: string;
+  amount: number;
+  result: number;
+  rate: number | null;
+  updated_at: string | null;
+  source: string;
+};
+
 export type FinancialInstitution = {
   id: number;
   name: string;
@@ -79,6 +106,13 @@ export type FinancialAccount = {
   opening_balance: string;
   opening_balance_date: string;
   is_active: boolean;
+  term_length: number | null;
+  term_unit: "month" | "year" | null;
+  /** What is in the account today, or null when an exchange rate is missing. */
+  current_balance?: number | null;
+  /** The day a fixed savings account can be used again. */
+  matures_on: string | null;
+  is_locked: boolean;
   created_at: string;
   updated_at: string;
   institution?: FinancialInstitution | null;
@@ -90,6 +124,7 @@ export type FinancialAccountTypeValue =
   | "bank"
   | "checking"
   | "savings"
+  | "fixed_savings"
   | "credit_card"
   | "investment"
   | "wallet"
@@ -110,6 +145,67 @@ export type UserSetting = {
   created_at: string;
   updated_at: string;
   default_currency?: Currency;
+};
+
+export type Notification = {
+  id: number;
+  user_id: number;
+  type: string;
+  title: string;
+  message: string;
+  data: Record<string, unknown> | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+export type NotificationPreferences = {
+  id: number;
+  user_id: number;
+  email_enabled: boolean;
+  budget_alerts: boolean;
+  savings_reminders: boolean;
+  monthly_summary: boolean;
+  telegram_enabled: boolean;
+  telegram_linked: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NotificationPage = {
+  data: Notification[];
+  meta: { current_page: number; last_page: number; total: number; unread_count: number };
+};
+
+export type AiMessage = {
+  id: number;
+  conversation_id: number;
+  role: "user" | "assistant" | "system";
+  content: string;
+  created_at: string;
+};
+
+export type AiConversation = {
+  id: number;
+  user_id: number;
+  title: string | null;
+  created_at: string;
+  updated_at: string;
+  messages_count?: number;
+  latest_message?: AiMessage | null;
+  messages?: AiMessage[];
+};
+
+export type AiInsight = {
+  id: number;
+  user_id: number;
+  insight_type: string;
+  title: string;
+  content: string;
+  priority: "low" | "medium" | "high";
+  period_start: string | null;
+  period_end: string | null;
+  is_read: boolean;
+  created_at: string;
 };
 
 export type TransactionCategory = {
@@ -152,6 +248,11 @@ export type Transaction = {
   description: string | null;
   notes: string | null;
   type: string;
+  /** Where a transfer arrives, and how much when that account uses another currency. */
+  transfer_account_id: number | null;
+  transfer_amount: string | null;
+  /** Set when this is money saved to a goal, which is changed there. */
+  goal_contribution?: GoalContribution | null;
   is_recurring: boolean;
   recurring_rule_id: number | null;
   created_at: string;
@@ -239,6 +340,7 @@ export type Goal = {
   description: string | null;
   icon: string | null;
   color: string | null;
+  account_id: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -249,6 +351,8 @@ export type GoalContribution = {
   amount: string;
   contribution_date: string;
   notes: string | null;
+  transaction_id: number | null;
+  from_account_id: number | null;
   created_at: string;
 };
 

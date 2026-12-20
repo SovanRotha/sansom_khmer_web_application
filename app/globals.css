@@ -1,11 +1,133 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #f8fafc;
   --foreground: #0f172a;
+  /* Cards, inputs and menus. Use bg-surface instead of bg-white. */
+  --surface: #ffffff;
+
+  --chart-1: #ea6a1f;
+  --chart-2: #db4a93;
+  --chart-3: #d99a00;
+  --chart-4: #257de0;
+  --chart-5: #e5484d;
+  --chart-6: #6a4ce2;
+  --chart-7: #00a383;
+  --chart-other: #94a3b8;
+  --chart-income: #059669;
+  --chart-expense: #ea580c;
+  --chart-balance: #4f46e5;
+
+  /* Spending calendar: one hue, from little to much, with the text on top. */
+  --heat-1: #ffedd5;
+  --heat-2: #fdd0a0;
+  --heat-3: #fba95f;
+  --heat-4: #f97316;
+  --heat-ink-1: #0f172a;
+  --heat-ink-2: #0f172a;
+  --heat-ink-3: #0f172a;
+  --heat-ink-4: #0f172a;
+}
+
+/*
+ * Dark mode redefines the palette itself, so existing classes adapt without
+ * dark: variants. Slate runs the other way round (50 is darkest, 950 is
+ * lightest); tints (50-200) become deep backgrounds and shades (700-950)
+ * become light text. Solid 400-600 button colours stay as they are.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0d1017;
+  --foreground: #f1f3f8;
+  --surface: #161a26;
+
+  --color-slate-50: #0f121b;
+  --color-slate-100: #212737;
+  --color-slate-200: #2a3144;
+  --color-slate-300: #3d465c;
+  --color-slate-400: #8791a5;
+  --color-slate-500: #9aa3b5;
+  --color-slate-600: #b4bccb;
+  --color-slate-700: #cbd2de;
+  --color-slate-800: #dfe4ec;
+  --color-slate-900: #f1f3f8;
+  --color-slate-950: #f8f9fc;
+
+  --color-orange-50: #2b1d15;
+  --color-orange-100: #3f2918;
+  --color-orange-200: #5f3a1c;
+  --color-orange-300: #9a5524;
+  --color-orange-700: #fdba74;
+  --color-orange-800: #fed0a0;
+  --color-orange-900: #ffe0c2;
+  --color-orange-950: #fff0e0;
+
+  --color-emerald-50: #10271f;
+  --color-emerald-100: #173a2e;
+  --color-emerald-200: #205543;
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+
+  --color-red-50: #2d171c;
+  --color-red-100: #43212a;
+  --color-red-200: #66303b;
+  --color-red-600: #fb7185;
+  --color-red-700: #fda4af;
+  --color-red-800: #fecdd3;
+
+  --color-rose-50: #2d171c;
+  --color-rose-100: #43212a;
+  --color-rose-200: #66303b;
+  --color-rose-700: #fda4af;
+
+  --color-amber-50: #2a2112;
+  --color-amber-200: #5c4718;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-amber-950: #fffbeb;
+
+  --color-indigo-100: #282c55;
+  --color-indigo-600: #a5b4fc;
+
+  --color-sky-50: #10232f;
+  --color-sky-100: #173446;
+  --color-sky-200: #1f4a63;
+  --color-sky-800: #bae6fd;
+
+  --chart-1: #e8722a;
+  --chart-2: #e2609c;
+  --chart-3: #cf8f10;
+  --chart-4: #2f9fd8;
+  --chart-5: #ee5d5a;
+  --chart-6: #8f7cf0;
+  --chart-7: #14a88a;
+  --chart-other: #6b7488;
+  --chart-income: #14a88a;
+  --chart-expense: #e8722a;
+  --chart-balance: #7c83f5;
+
+  --heat-1: #3f2918;
+  --heat-2: #74431f;
+  --heat-3: #e8843c;
+  --heat-4: #ffcf9e;
+  --heat-ink-1: #f8f9fc;
+  --heat-ink-2: #f8f9fc;
+  --heat-ink-3: #160d06;
+  --heat-ink-4: #160d06;
+}
+
+@layer base {
+  [data-theme="dark"] * {
+    --tw-ring-offset-color: var(--surface);
+  }
 }
 
 @theme inline {
+  --color-surface: var(--surface);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -16,4 +138,69 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+select:not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 1rem;
+  padding-right: 2.75rem;
+}
+
+[data-theme="dark"] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239aa3b5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Text that changes when switching between login and register. */
+.auth-swap {
+  animation: auth-swap 300ms ease-out;
+}
+
+@keyframes auth-swap {
+  from {
+    opacity: 0;
+    transform: translateX(var(--swap-from, 0));
+  }
+}
+
+/* The app's own calendar button replaces the browser's. */
+.date-field input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.calendar-popup,
+.quick-add {
+  animation: calendar-popup 140ms ease-out;
+}
+
+@keyframes calendar-popup {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-popup,
+  .quick-add,
+  .auth-swap {
+    animation: none;
+  }
+}
+
+/* How much a balance has just changed: shown, then faded out of the way. */
+.balance-change {
+  animation: balance-change 6s ease-out forwards;
+}
+
+@keyframes balance-change {
+  0% { opacity: 0; transform: translateY(0.4rem); }
+  6%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .balance-change { animation: none; }
 }

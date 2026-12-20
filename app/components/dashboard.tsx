@@ -41,6 +41,8 @@ import {
   type TransactionTagAssignment,
   type User,
 } from "@/lib/api";
+import { describeAccount } from "@/lib/accounts";
+import { categoryIcons } from "@/lib/category-icons";
 import { AuthPanel } from "./auth-panel";
 import { AuthenticatedDashboard } from "./authenticated-dashboard";
 import type {
@@ -57,6 +59,10 @@ type ResourceDefinition = ResourceOption & {
   actions?: ResourceActions;
   ownerScoped?: boolean;
   dashboard?: boolean;
+  notificationsPage?: boolean;
+  aiPage?: boolean;
+  aiInsightsPage?: boolean;
+  usdRatesPage?: boolean;
   pageLabel: string;
   pageGroup: string;
   description?: string;
@@ -105,6 +111,15 @@ function currencyCodeOrName(currency: Pick<Currency, "code" | "name">): string {
   return /^[A-Z]{3}$/.test(code) ? code : currency.name.trim() || "Unknown currency";
 }
 
+const commonCurrencyCodes = ["USD", "KHR", "THB", "VND", "EUR", "GBP", "JPY", "CNY", "SGD", "MYR", "AUD", "CAD"];
+
+/** Real currency codes only, so a country code such as KHM cannot be entered for KHR. */
+async function currencyCodeOptions(): Promise<ResourceChoice[]> {
+  const names = new Intl.DisplayNames("en", { type: "currency" });
+  return Array.from(new Set([...commonCurrencyCodes, ...Intl.supportedValuesOf("currency")]))
+    .map((code) => ({ value: code, label: `${code} — ${names.of(code) ?? code}` }));
+}
+
 const currencyOptions = makeOptionsLoader(
   currenciesApi.list,
   (currency) => {
@@ -121,12 +136,13 @@ const accountOptions = makeOptionsLoader(
   (account) =>
     `${account.name} (${account.currency ? currencyCodeOrName(account.currency) : "currency unavailable"})`,
   false,
-  (account) => ({ currency_id: account.currency_id }),
+  (account) => ({ currency_id: account.currency_id, detail: describeAccount(account) }),
 );
 const categoryOptions = makeOptionsLoader(
   transactionCategoriesApi.list,
   (category) => `${category.name} · ${category.type}`,
   true,
+  (category) => ({ name: category.name, type: category.type }),
 );
 const tagOptions = makeOptionsLoader(
   transactionTagsApi.list,
@@ -165,6 +181,10 @@ const transactionTypeOptions = makeStaticOptions([
   ["expense", "Expense"],
   ["income", "Income"],
   ["transfer", "Transfer"],
+]);
+const termUnitOptions = makeStaticOptions([
+  ["month", "Months"],
+  ["year", "Years"],
 ]);
 const frequencyOptions = makeStaticOptions([
   ["daily", "Daily"],
@@ -207,20 +227,7 @@ const attachmentTypeOptions = makeStaticOptions([
   ["application/pdf", "PDF document"],
   ["text/csv", "CSV file"],
 ]);
-const categoryIconOptions = makeStaticOptions([
-  ["shopping-cart", "🛒  Shopping"],
-  ["home", "🏠  Home"],
-  ["car", "🚗  Transport"],
-  ["utensils", "🍽️  Food"],
-  ["heart", "❤️  Health"],
-  ["briefcase", "💼  Work"],
-  ["graduation-cap", "🎓  Education"],
-  ["film", "🎬  Entertainment"],
-  ["plane", "✈️  Travel"],
-  ["gift", "🎁  Gifts"],
-  ["wallet", "👛  Personal"],
-  ["more-horizontal", "•••  Other"],
-]);
+const categoryIconOptions = makeStaticOptions(categoryIcons);
 
 function adaptResource<T extends { id: number }>(
   api: ResourceApi<T>,
@@ -257,10 +264,10 @@ function defineResource<T extends { id: number }>(
 
 const resourceFields = {
   currency: [
-    { name: "code", label: "ISO code", required: true, placeholder: "USD" },
+    { name: "code", label: "Currency code", type: "select", required: true, optionsLoader: currencyCodeOptions },
     { name: "name", label: "Name", required: true, placeholder: "US Dollar" },
     { name: "symbol", label: "Symbol", required: true, placeholder: "$" },
-    { name: "decimal_places", label: "Decimal places", type: "number", required: true, placeholder: "2" },
+    { name: "decimal_places", label: "Decimal places", type: "number", required: true, defaultValue: 2, placeholder: "2" },
     { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
   ],
   exchangeRate: [
@@ -281,9 +288,11 @@ const resourceFields = {
     { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
     { name: "name", label: "Account name", required: true, placeholder: "Everyday checking" },
     { name: "account_type", label: "Account type", type: "select", required: true, optionsLoader: financialAccountTypesApi.list },
+    { name: "term_length", label: "Term", type: "number", required: true, defaultValue: null, placeholder: "12", showWhen: { field: "account_type", value: "fixed_savings" }, hint: "Counted from the opening balance date. Money can be added, but not taken out, until it ends." },
+    { name: "term_unit", label: "Term in", type: "select", required: true, defaultValue: null, showWhen: { field: "account_type", value: "fixed_savings" }, optionsLoader: termUnitOptions },
     { name: "account_number_masked", label: "Masked account number", placeholder: "•••• 1234" },
     { name: "opening_balance", label: "Opening balance", type: "number", defaultValue: 0, placeholder: "0.00" },
-    { name: "opening_balance_date", label: "Opening balance date", type: "date", required: true, placeholder: "2025-01-01" },
+    { name: "opening_balance_date", label: "Opening balance date", type: "date", required: true, placeholder: "2025-01-01", hint: "The balance starts from the opening amount. Every transaction you record then changes it." },
     { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
   ],
   category: [
@@ -304,6 +313,8 @@ const resourceFields = {
   ],
   transaction: [
     { name: "account_id", label: "Account", type: "number", required: true, optionsLoader: accountOptions },
+    { name: "transfer_account_id", label: "To account", type: "number", required: true, defaultValue: null, showWhen: { field: "type", value: "transfer" }, optionsLoader: accountOptions },
+    { name: "transfer_amount", label: "Amount received", type: "number", defaultValue: null, hideInTable: true, showWhen: { field: "type", value: "transfer" }, hint: "Only needed when the two accounts use different currencies." },
     { name: "category_id", label: "Category", type: "number", optionsLoader: categoryOptions },
     { name: "amount", label: "Amount", type: "number", required: true, placeholder: "25.50" },
     { name: "currency_id", label: "Currency", type: "number", hideInForm: true, optionsLoader: currencyOptions },
@@ -365,7 +376,8 @@ const resourceFields = {
     { name: "name", label: "Name", required: true, placeholder: "Emergency fund" },
     { name: "target_amount", label: "Target amount", type: "number", required: true, placeholder: "5000.00" },
     { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
-    { name: "current_amount", label: "Current amount", type: "number", defaultValue: 0, placeholder: "0.00" },
+    { name: "account_id", label: "Savings account", type: "number", required: true, optionsLoader: accountOptions, hint: "Money you save to this goal is added to this account." },
+    { name: "current_amount", label: "Saved so far", type: "number", defaultValue: 0, placeholder: "0.00", hideOnEdit: true, hint: "Money already in the account. Add more later in Contributions." },
     { name: "target_date", label: "Target date", type: "date", placeholder: "2025-12-31" },
     { name: "status", label: "Status", type: "select", required: true, optionsLoader: goalStatusOptions },
     { name: "description", label: "Description", type: "textarea", placeholder: "Save for unexpected expenses" },
@@ -375,6 +387,7 @@ const resourceFields = {
   contribution: [
     { name: "goal_id", label: "Savings goal", type: "number", required: true, optionsLoader: goalOptions },
     { name: "amount", label: "Amount", type: "number", required: true, placeholder: "100.00" },
+    { name: "from_account_id", label: "Take money from", type: "number", optionsLoader: accountOptions, emptyLabel: "New money", hint: "Choose an account to move money into the goal’s savings account, or keep “New money” to add it there." },
     { name: "contribution_date", label: "Contribution date", type: "date", required: true, placeholder: "2025-01-31" },
     { name: "notes", label: "Notes", type: "textarea", placeholder: "Monthly savings deposit" },
   ],
@@ -409,6 +422,39 @@ const resources: ResourceDefinition[] = [
     pageLabel: "Dashboard",
     pageGroup: "Overview",
   },
+  {
+    label: "Notifications",
+    group: "Overview",
+    fields: [],
+    notificationsPage: true,
+    pageLabel: "Notifications",
+    pageGroup: "Overview",
+  },
+  {
+    label: "AI Assistant",
+    group: "Tools",
+    fields: [],
+    aiPage: true,
+    pageLabel: "AI Assistant",
+    pageGroup: "Tools",
+  },
+  {
+    label: "AI Insights",
+    group: "Tools",
+    fields: [],
+    aiInsightsPage: true,
+    pageLabel: "AI Insights",
+    pageGroup: "Tools",
+  },
+  {
+    label: "Currency Comparison",
+    group: "Setup",
+    fields: [],
+    usdRatesPage: true,
+    pageLabel: "Currency Comparison",
+    pageGroup: "Setup",
+    description: "Live reference rates for your currencies compared with the US dollar.",
+  },
   defineResource<Currency>(
     "Currencies",
     "Finance",
@@ -422,19 +468,19 @@ const resources: ResourceDefinition[] = [
       description: "Choose the currencies used across your finance records.",
     },
   ),
-  defineResource<ExchangeRate>(
-    "Exchange rates",
-    "Finance",
-    exchangeRatesApi,
-    resourceFields.exchangeRate,
-    false,
-    {},
-    {
-      label: "Currencies & rates",
-      group: "Setup",
-      description: "Manage exchange rates used in multi-currency summaries.",
-    },
-  ),
+  // defineResource<ExchangeRate>(
+  //   "Exchange rates",
+  //   "Finance",
+  //   exchangeRatesApi,
+  //   resourceFields.exchangeRate,
+  //   false,
+  //   {},
+  //   {
+  //     label: "Currencies & rates",
+  //     group: "Setup",
+  //     description: "Manage exchange rates used in multi-currency summaries.",
+  //   },
+  // ),
   defineResource<FinancialAccount>(
     "Accounts",
     "Finance",
@@ -445,7 +491,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Accounts",
       group: "Setup",
-      description: "Keep your cash, bank, and wallet accounts organized.",
+      description: "See what is in each account, and move money in, out, or between them.",
     },
   ),
   defineResource<FinancialInstitution>(
@@ -637,17 +683,13 @@ const resources: ResourceDefinition[] = [
 
 export function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
-  const [checkingSession, setCheckingSession] = useState(
-    () => Boolean(getAuthToken()),
-  );
+  // Starts true on the server and in the browser so both render the same HTML.
+  const [checkingSession, setCheckingSession] = useState(true);
 
   useEffect(() => {
-    if (!getAuthToken()) {
-      return;
-    }
+    const session = getAuthToken() ? authApi.me() : Promise.resolve(null);
 
-    authApi
-      .me()
+    session
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setCheckingSession(false));
