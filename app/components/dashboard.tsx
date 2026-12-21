@@ -130,6 +130,19 @@ const institutionOptions = makeOptionsLoader(
   financialInstitutionsApi.list,
   (institution) => institution.name,
 );
+/** Picking this adds a bank with the name typed below, when the account is saved. */
+const NEW_BANK = "new";
+async function bankChoices(ownerId: number): Promise<ResourceChoice[]> {
+  return [...(await institutionOptions(ownerId)), { value: NEW_BANK, label: "+ Add a new bank" }];
+}
+/** The person's own currencies first, then every other real one. One they do not have yet is added when the account is saved. */
+async function accountCurrencyChoices(): Promise<ResourceChoice[]> {
+  const own = (await currenciesApi.list())
+    .map((currency) => ({ value: currency.code.trim().toUpperCase(), label: `${currency.code.trim().toUpperCase()} — ${currency.name}` }))
+    .filter((choice) => /^[A-Z]{3}$/.test(choice.value));
+  const owned = new Set(own.map((choice) => choice.value));
+  return [...own, ...(await currencyCodeOptions()).filter((choice) => !owned.has(String(choice.value)))];
+}
 const accountOptions = makeOptionsLoader(
   financialAccountsApi.list,
   (account) =>
@@ -276,8 +289,9 @@ const resourceFields = {
     { name: "is_active", label: "Active", type: "boolean", defaultValue: true },
   ],
   account: [
-    { name: "institution_id", label: "Institution", type: "number", optionsLoader: institutionOptions },
-    { name: "currency_id", label: "Currency", type: "number", required: true, optionsLoader: currencyOptions },
+    { name: "institution_id", label: "Bank", type: "select", optionsLoader: bankChoices, emptyLabel: "No bank" },
+    { name: "institution_name", label: "New bank name", required: true, defaultValue: null, placeholder: "e.g. ABA Bank", hideInTable: true, showWhen: { field: "institution_id", value: NEW_BANK } },
+    { name: "currency_code", label: "Currency", type: "select", required: true, optionsLoader: accountCurrencyChoices, hint: "A currency you have not used yet is added for you." },
     { name: "name", label: "Account name", required: true, placeholder: "Everyday checking" },
     { name: "account_type", label: "Account type", type: "select", required: true, optionsLoader: financialAccountTypesApi.list },
     { name: "term_length", label: "Term", type: "number", required: true, defaultValue: null, placeholder: "12", showWhen: { field: "account_type", value: "fixed_savings" }, hint: "Counted from the opening balance date. Money can be added, but not taken out, until it ends." },
