@@ -1,10 +1,23 @@
 import { clearPageCache } from "../page-cache";
 import type { ApiValidationErrors } from "./types";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+/** The Sansom backend on Railway, used by the live website. */
+const SERVER_API_URL = "https://sansombackendv1-production.up.railway.app/api";
+
+/**
+ * Where the backend is. NEXT_PUBLIC_API_URL decides when it is set. Otherwise a page opened on this
+ * computer, or from a phone on the same Wi-Fi, uses the backend running here, and the live site uses the server.
+ */
+function apiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+  if (typeof window === "undefined") return SERVER_API_URL;
+  const { hostname } = window.location;
+  const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".local")
+    || /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(hostname);
+  return isLocal ? `http://${hostname}:8000/api` : SERVER_API_URL;
+}
 const TOKEN_KEY = "sansom_auth_token";
-const STORAGE_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, "");
 
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
@@ -60,7 +73,7 @@ export function getStorageUrl(path: string | null | undefined): string | null {
     .map(encodeURIComponent)
     .join("/");
 
-  return `${STORAGE_BASE_URL}/storage/${storagePath}`;
+  return `${apiBaseUrl().replace(/\/api\/?$/, "")}/storage/${storagePath}`;
 }
 
 export async function apiRequest<T>(
@@ -85,7 +98,7 @@ export async function apiRequest<T>(
   let response: Response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
       ...options,
       headers: requestHeaders,
       body:
