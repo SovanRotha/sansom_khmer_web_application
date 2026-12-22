@@ -166,6 +166,7 @@ export type NotificationPreferences = {
   budget_alerts: boolean;
   savings_reminders: boolean;
   monthly_summary: boolean;
+  activity_alerts: boolean;
   telegram_enabled: boolean;
   telegram_linked: boolean;
   created_at: string;
@@ -342,8 +343,34 @@ export type Goal = {
   icon: string | null;
   color: string | null;
   account_id: number | null;
+  /** "milestones" reminds at 25/50/75/100% and as the date gets close; "daily" on each day nothing was saved. */
+  reminder_mode: "milestones" | "daily";
+  /** How often its saving plan asks to save, or null without a plan. */
+  plan_frequency: SavingPlanFrequency | null;
+  currency?: Currency | null;
+  account?: FinancialAccount | null;
+  contributions?: GoalContribution[];
   created_at: string;
   updated_at: string;
+};
+
+export type SavingPlanFrequency = "recommended" | "daily" | "weekly" | "monthly";
+
+/** One dated amount of a saving plan; saved once a contribution points to it. */
+export type GoalPlanStep = {
+  id: number;
+  goal_id: number;
+  due_date: string;
+  amount: string;
+  goal_contribution_id: number | null;
+};
+
+export type SavingPlan = {
+  goal: Goal;
+  frequency: SavingPlanFrequency | null;
+  /** How often to save for the time left, or null when the goal has no date ahead. */
+  recommended_frequency: Exclude<SavingPlanFrequency, "recommended"> | null;
+  steps: GoalPlanStep[];
 };
 
 export type GoalContribution = {

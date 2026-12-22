@@ -227,6 +227,10 @@ const budgetPeriodOptions = makeStaticOptions([
   ["quarterly", "Quarterly"],
   ["yearly", "Yearly"],
 ]);
+const goalReminderOptions = makeStaticOptions([
+  ["milestones", "Normal: milestones and days left"],
+  ["daily", "Every day until I save"],
+]);
 const goalStatusOptions = makeStaticOptions([
   ["active", "Active"],
   ["completed", "Completed"],
@@ -386,6 +390,7 @@ const resourceFields = {
     { name: "current_amount", label: "Saved so far", type: "number", defaultValue: 0, placeholder: "0.00", hideOnEdit: true, hint: "Money already in the account. Add more later in Contributions." },
     { name: "target_date", label: "Target date", type: "date", placeholder: "2025-12-31" },
     { name: "status", label: "Status", type: "select", required: true, optionsLoader: goalStatusOptions },
+    { name: "reminder_mode", label: "Remind me", type: "select", required: true, defaultValue: "milestones", optionsLoader: goalReminderOptions, hint: "Normal tells you at 25%, 50%, 75% and 100%, and 30, 14, 7, 3 and 1 days before the date. Every day reminds you each day you have not saved, with what to save." },
     { name: "description", label: "Description", type: "textarea", placeholder: "Save for unexpected expenses" },
     { name: "icon", label: "Icon", placeholder: "shield" },
     { name: "color", label: "Color", type: "color", defaultValue: "#6366f1" },

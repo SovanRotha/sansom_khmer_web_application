@@ -3,15 +3,13 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, getStorageUrl } from "@/lib/api";
-import { bankTransactionImportsApi, transactionCategoriesApi, type BankImportPreview, type BankImportTransaction } from "@/lib/api/transactions";
 import { useAppStatus } from "@/lib/app-status";
-import { readReceiptText } from "@/lib/receipt-text";
 import { formatRecordDate, fromLocalInput, parseRecordDate, toLocalInput } from "@/lib/dates";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { DateField } from "./date-field";
-import { DateTimeField, joinDateTime, TimeInput } from "./date-time-field";
-import { ImportCategoryField } from "./import-category-field";
-import { PAGE_SIZE, Pagination, usePagination } from "./pagination";
+import { DateTimeField } from "./date-time-field";
+import { ImportDialog } from "./import-dialog";
+import { Pagination, usePagination } from "./pagination";
 
 export type ResourceField = {
   name: string;
@@ -68,15 +66,12 @@ type RowsView = {
   pageItems: ResourceRow[];
   edit: (id: number) => void;
   remove: (id: number) => void;
+  /** Loads the records again, after a change made outside the form. */
+  refresh: () => void;
 };
 
 function CustomRows({ render, ...view }: RowsView & { render: (view: RowsView) => ReactNode }) {
   return render(view);
-}
-
-/** "Other" means that nothing more specific was recognised. */
-function hasSuggestion({ category_suggestion }: BankImportTransaction): boolean {
-  return Boolean(category_suggestion) && category_suggestion?.toLowerCase() !== "other";
 }
 
 function displayValue(value: unknown): string {
@@ -171,24 +166,9 @@ export function ResourceTable({
   const [optionsLoading, setOptionsLoading] = useState(
     () => !isPageCached(`options:${title}`) && fields.some((field) => field.optionsLoader),
   );
-  const [bankImportOpen, setBankImportOpen] = useState(false);
-  const [bankImportFile, setBankImportFile] = useState<File | null>(null);
-  const [bankImportAccount, setBankImportAccount] = useState("");
-  const [bankImportId, setBankImportId] = useState<number | null>(null);
-  const [bankImportRows, setBankImportRows] = useState<BankImportPreview[]>([]);
-  const [bankImportDrafts, setBankImportDrafts] = useState<number[]>([]);
+
+  const [importOpen, setImportOpen] = useState(false);
   const { pageItems, page, setPage, showIndex } = usePagination(rows, `rows:${title}`);
-  const {
-    pageItems: importPageItems,
-    page: importPage,
-    setPage: setImportPage,
-  } = usePagination(bankImportRows, "bank-import");
-  const incompleteImport = bankImportRows.findIndex(
-    ({ transaction }) => !transaction.amount || !transaction.transaction_date || !transaction.currency_code,
-  );
-  const incompleteImportPage = Math.floor(incompleteImport / PAGE_SIZE) + 1;
-  const [bankImportBusy, setBankImportBusy] = useState(false);
-  const [bankImportError, setBankImportError] = useState<string | null>(null);
 
   const loadRows = useCallback(async (): Promise<ResourceRow[]> => {
     const records = await actions.list();
@@ -226,84 +206,6 @@ export function ResourceTable({
     } finally {
       setLoading(false);
     }
-  }
-
-  function importCategories(type: BankImportTransaction["type"]): ResourceChoice[] {
-    return (fieldOptions.category_id ?? []).filter((choice) => choice.metadata?.type === type);
-  }
-
-  function suggestedCategoryId({ type, category_suggestion }: BankImportTransaction): number | null {
-    const match = importCategories(type).find(
-      (choice) => String(choice.metadata?.name).toLowerCase() === category_suggestion?.toLowerCase(),
-    );
-    return match ? Number(match.value) : null;
-  }
-
-  async function createImportCategory(name: string, type: BankImportTransaction["type"]): Promise<number> {
-    const category = await transactionCategoriesApi.create({ user_id: ownerId, name, type });
-    setFieldOptions((current) => ({
-      ...current,
-      category_id: [
-        ...(current.category_id ?? []),
-        { value: category.id, label: `${name} · ${type}`, metadata: { name, type } },
-      ],
-    }));
-    return category.id;
-  }
-
-  async function analyzeBankFile() {
-    if (!bankImportFile || !bankImportAccount) {
-      setBankImportError("Choose an account and a bank file first.");
-      return;
-    }
-    setBankImportBusy(true);
-    setBankImportError(null);
-    try {
-      const receiptText = await readReceiptText(bankImportFile);
-      const response = await bankTransactionImportsApi.analyze(bankImportFile, Number(bankImportAccount), receiptText);
-      setBankImportId(response.data.import.id);
-      setBankImportDrafts([]);
-      setImportPage(1);
-      setBankImportRows(response.data.transactions.map((row) => ({
-        ...row,
-        transaction: { ...row.transaction, category_id: suggestedCategoryId(row.transaction) },
-      })));
-    } catch (caughtError) {
-      setBankImportError(getErrorMessage(caughtError, "Could not read this bank file."));
-    } finally {
-      setBankImportBusy(false);
-    }
-  }
-
-  async function commitBankImport() {
-    if (!bankImportId) return;
-    setBankImportBusy(true);
-    setBankImportError(null);
-    try {
-      const transactions = bankImportRows.map(({ id, transaction }) => ({
-        id,
-        ...transaction,
-        transaction_date: transaction.transaction_date && fromLocalInput(transaction.transaction_date),
-      }));
-      const response = await bankTransactionImportsApi.commit(bankImportId, transactions);
-      setBankImportOpen(false);
-      setBankImportFile(null);
-      setBankImportRows([]);
-      setBankImportId(null);
-      setPage(1);
-      await refresh();
-      window.alert(`${response.data.imported_count} bank transaction${response.data.imported_count === 1 ? "" : "s"} added to your account.`);
-    } catch (caughtError) {
-      setBankImportError(getErrorMessage(caughtError, "Could not record these bank transactions."));
-    } finally {
-      setBankImportBusy(false);
-    }
-  }
-
-  function updateBankImportRow(id: number, values: Partial<BankImportTransaction>) {
-    setBankImportRows((current) => current.map((row) => row.id === id
-      ? { ...row, transaction: { ...row.transaction, ...values } }
-      : row));
   }
 
   useEffect(() => {
@@ -592,12 +494,7 @@ export function ResourceTable({
             <>
               {importEnabled && <button
                 type="button"
-                onClick={() => {
-                  setBankImportOpen(true);
-                  setBankImportError(null);
-                  setBankImportRows([]);
-                  setBankImportId(null);
-                }}
+                onClick={() => setImportOpen(true)}
                 className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
               >
                 Import bank file
@@ -630,97 +527,16 @@ export function ResourceTable({
         </div>
       </header>
 
-      {bankImportOpen && title === "Transactions" && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
-          <button type="button" aria-label="Close bank import" disabled={bankImportBusy} onClick={() => setBankImportOpen(false)} className="absolute inset-0 bg-black/50" />
-          <section role="dialog" aria-modal="true" aria-labelledby="bank-import-title" className="relative z-10 max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-surface p-5 shadow-2xl sm:p-7">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h3 id="bank-import-title" className="text-xl font-bold text-slate-950">Import bank transactions</h3>
-                <p className="mt-1 text-sm text-slate-600">Upload a statement or receipt. Review the extracted details before they update your account.</p>
-              </div>
-              <button type="button" disabled={bankImportBusy} onClick={() => setBankImportOpen(false)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Close</button>
-            </div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-semibold text-slate-700">
-                Bank account
-                <select value={bankImportAccount} onChange={(event) => setBankImportAccount(event.target.value)} disabled={bankImportId !== null} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-surface px-3 py-2.5 font-normal">
-                  <option value="">Choose account</option>
-                  {(fieldOptions.account_id ?? []).map((choice) => <option key={choice.value} value={choice.value}>{optionText(choice)}</option>)}
-                </select>
-              </label>
-              <label className="text-sm font-semibold text-slate-700">
-                Bank file
-                <input type="file" accept=".csv,.txt,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,text/csv" disabled={bankImportId !== null} onChange={(event) => setBankImportFile(event.target.files?.[0] ?? null)} className="mt-1.5 block w-full rounded-lg border border-slate-200 p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:font-semibold file:text-orange-800" />
-                <span className="mt-1 block text-xs font-normal text-slate-500">CSV, TXT, PNG, JPG, or WebP · up to 10 MB</span>
-              </label>
-            </div>
-            {bankImportError && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{bankImportError}</p>}
-            {bankImportRows.length > 0 && (
-              <div className="mt-6 scroll-mt-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div><h4 className="font-semibold text-slate-900">Review imported entries</h4><p className="text-sm text-slate-500">Check each amount, direction, currency, date, and time, and choose a category before recording.</p></div>
-                  <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-semibold text-orange-800">{bankImportRows.length} found</span>
-                </div>
-                <div className="space-y-3">
-                  {importPageItems.map(({ id, transaction }) => (
-                    <div key={id} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-12">
-                      <label className="text-xs font-semibold text-slate-600 lg:col-span-2">Amount<input type="number" min="0.0001" step="any" value={transaction.amount} onChange={(event) => updateBankImportRow(id, { amount: Number(event.target.value) })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                      <label className="text-xs font-semibold text-slate-600 lg:col-span-2">Direction<select value={transaction.type} onChange={(event) => { updateBankImportRow(id, { type: event.target.value as "income" | "expense", category_id: null }); setBankImportDrafts((current) => current.filter((rowId) => rowId !== id)); }} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900"><option value="expense">Money out</option><option value="income">Money in</option></select></label>
-                      <label className="text-xs font-semibold text-slate-600 lg:col-span-2">Currency<input maxLength={3} value={transaction.currency_code ?? ""} onChange={(event) => updateBankImportRow(id, { currency_code: event.target.value.toUpperCase() })} placeholder="e.g. KHR" className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm uppercase text-slate-900" /></label>
-                      <label className="text-xs font-semibold text-slate-600 lg:col-span-3">Date<DateField value={transaction.transaction_date?.slice(0, 10) ?? ""} onChange={(date) => updateBankImportRow(id, { transaction_date: joinDateTime(date, transaction.transaction_date?.slice(11) ?? "") || null })} className="mt-1" inputClassName="block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                      <label className="text-xs font-semibold text-slate-600 lg:col-span-3">Time (optional)<TimeInput value={transaction.transaction_date?.slice(11) ?? ""} onChange={(time) => updateBankImportRow(id, { transaction_date: joinDateTime(transaction.transaction_date?.slice(0, 10) ?? "", time) || null })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                      <label className="text-xs font-semibold text-slate-600 lg:col-span-4">Description<input maxLength={255} value={transaction.description ?? ""} onChange={(event) => updateBankImportRow(id, { description: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                      <div className="lg:col-span-4">
-                        <ImportCategoryField
-                          key={transaction.type}
-                          choices={importCategories(transaction.type)}
-                          value={transaction.category_id ?? null}
-                          suggestedName={hasSuggestion(transaction) ? (transaction.category_suggestion ?? "") : ""}
-                          onChange={(categoryId) => updateBankImportRow(id, { category_id: categoryId })}
-                          onCreate={(name) => createImportCategory(name, transaction.type)}
-                          onDraftChange={(drafting) => setBankImportDrafts((current) => [...current.filter((rowId) => rowId !== id), ...(drafting ? [id] : [])])}
-                        />
-                      </div>
-                      <label className="text-xs font-semibold text-slate-600 lg:col-span-4">Bank reference<input maxLength={100} value={transaction.reference ?? ""} onChange={(event) => updateBankImportRow(id, { reference: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                      {(hasSuggestion(transaction) || transaction.ai_note) && <div className="sm:col-span-2 lg:col-span-12 rounded-lg border border-orange-100 bg-orange-50/70 px-3 py-2.5 text-sm">
-                        <span className="font-semibold text-orange-900">AI analysis</span>
-                        <span className="ml-2 text-slate-700">{transaction.category_suggestion || "Other"}</span>
-                        {transaction.ai_note && <p className="mt-1 text-xs text-slate-600">{transaction.ai_note}</p>}
-                      </div>}
-                    </div>
-                  ))}
-                </div>
-                <Pagination
-                  page={importPage}
-                  total={bankImportRows.length}
-                  label="entries"
-                  onChange={(nextPage) => {
-                    // A category that was typed but not added is dropped with its page.
-                    setBankImportDrafts([]);
-                    setImportPage(nextPage);
-                  }}
-                  className="mt-4 !px-0"
-                />
-                {incompleteImport >= 0 && incompleteImportPage !== importPage && (
-                  <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-                    An entry on page {incompleteImportPage} still needs an amount, currency, or date.{" "}
-                    <button type="button" onClick={() => { setBankImportDrafts([]); setImportPage(incompleteImportPage); }} className="font-semibold underline underline-offset-2">
-                      Show it
-                    </button>
-                  </p>
-                )}
-              </div>
-            )}
-            <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
-              {!bankImportId ? (
-                <button type="button" onClick={() => void analyzeBankFile()} disabled={bankImportBusy || !bankImportFile || !bankImportAccount} className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">{bankImportBusy ? "Reading file…" : "Read bank file"}</button>
-              ) : (
-                <button type="button" onClick={() => void commitBankImport()} disabled={bankImportBusy || bankImportDrafts.length > 0 || bankImportRows.length === 0 || incompleteImport >= 0} className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">{bankImportBusy ? "Recording…" : `Record ${bankImportRows.length} transaction${bankImportRows.length === 1 ? "" : "s"}`}</button>
-              )}
-            </div>
-          </section>
-        </div>
+      {importOpen && title === "Transactions" && (
+        <ImportDialog
+          onClose={() => setImportOpen(false)}
+          onRecorded={(count) => {
+            setImportOpen(false);
+            setPage(1);
+            void refresh();
+            window.alert(`${count} transaction${count === 1 ? "" : "s"} added to your account.`);
+          }}
+        />
       )}
 
       {error && !dialogOpen && (
@@ -1013,6 +829,7 @@ export function ResourceTable({
           pageItems={pageItems}
           edit={(id) => withRow(id, openForm)}
           remove={(id) => withRow(id, (row) => void remove(row))}
+          refresh={() => void refresh()}
         />
       ) : (
         <div className="overflow-x-auto">

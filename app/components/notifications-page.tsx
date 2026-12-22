@@ -10,6 +10,7 @@ const preferenceFields = [
   ["budget_alerts", "Budget alerts", "Get notified when a budget needs attention."],
   ["savings_reminders", "Savings reminders", "Stay on track with your savings goals."],
   ["monthly_summary", "Monthly summary", "Receive a monthly overview of your finances."],
+  ["activity_alerts", "Changes to your records", "Get a message when you add, change or remove an account, goal, bill, budget or other record."],
 ] as const;
 
 function formatDate(value: string): string {

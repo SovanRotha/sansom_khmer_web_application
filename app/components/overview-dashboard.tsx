@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   billRemindersApi,
@@ -23,6 +23,7 @@ import {
   type TransactionCategory,
   type User,
 } from "@/lib/api";
+import { IMPORT_ACCEPT } from "./import-dialog";
 import {
   averageColor,
   balanceColor,
@@ -352,6 +353,59 @@ type CategoryRow = {
 const OTHER_SLICE = "other";
 const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-sm";
 
+/** A quick way in to uploading: click to pick a file, drop one here, or paste a screenshot. */
+function UploadCard({ onUpload }: { onUpload: (file?: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+
+  return (
+    <div
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={() => setOver(false)}
+      className={`${cardClass} flex flex-col gap-3 border-dashed p-4 transition sm:flex-row sm:items-center sm:gap-4 ${
+        over ? "border-orange-400 bg-orange-50" : "border-slate-300"
+      }`}
+    >
+      <span aria-hidden="true" className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 sm:flex">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+          <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" />
+          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+        </svg>
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-semibold text-slate-900">Upload a receipt or bank statement</h2>
+        <p className="mt-0.5 text-sm text-slate-500">
+          Drop a photo, CSV or TXT file here, or paste a screenshot. Sansom reads it and you check before anything is saved.
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          className="flex-1 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 sm:flex-none"
+        >
+          Choose file
+        </button>
+        <input
+          ref={input}
+          type="file"
+          accept={IMPORT_ACCEPT}
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) onUpload(file);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Delta({
   current,
   previous,
@@ -391,12 +445,15 @@ export function OverviewDashboard({
   refreshKey,
   onViewTransactions,
   onViewInsights,
+  onUpload,
 }: {
   user: User;
   /** Changes when a transaction was added elsewhere, to load the numbers again. */
   refreshKey: number;
   onViewTransactions: () => void;
   onViewInsights: () => void;
+  /** Given when uploads are turned on. */
+  onUpload?: (file?: File) => void;
 }) {
   const [period, setPeriod] = useCachedState<Period>("overview:period", "month");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -973,6 +1030,8 @@ export function OverviewDashboard({
           three-letter code in Currencies &amp; rates for correct formatting.
         </p>
       )}
+
+      {onUpload && <UploadCard onUpload={onUpload} />}
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>

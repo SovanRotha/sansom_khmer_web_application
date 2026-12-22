@@ -31,6 +31,7 @@ export {
   budgetCategoriesApi,
   budgetsApi,
   goalContributionsApi,
+  savingPlansApi,
   goalsApi,
 } from "./planning";
 export type * from "./types";

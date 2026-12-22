@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, authApi, notificationsApi, transactionsApi, type FinancialAccount, type User } from "@/lib/api";
+import { ApiError, authApi, notificationsApi, transactionsApi, type FinancialAccount, type Goal, type User } from "@/lib/api";
 import { useAppStatus } from "@/lib/app-status";
 import { forgetListPage, useCachedState } from "@/lib/page-cache";
 import { AccountPanel } from "./account-panel";
@@ -12,7 +12,9 @@ import { AiInsightsPage } from "./ai-insights-page";
 import { UsdExchangeRatesPage } from "./usd-exchange-rates-page";
 import { AiLauncher } from "./ai-launcher";
 import { AccountCards } from "./account-cards";
+import { GoalCards } from "./goal-cards";
 import { QuickAdd, type TransactionType } from "./quick-add";
+import { ImportDialog, isImportFile } from "./import-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { UserAvatar } from "./user-avatar";
 import { ResourceNavigation, type ResourceOption } from "./resource-navigation";
@@ -150,7 +152,16 @@ function ResourceWorkspace({
                     onDelete={remove}
                   />
                 )
-              : undefined
+              : activeResource.label === "Goals"
+                ? ({ rows, edit, remove, refresh }) => (
+                    <GoalCards
+                      goals={rows as unknown as Goal[]}
+                      onEdit={edit}
+                      onDelete={remove}
+                      onChanged={refresh}
+                    />
+                  )
+                : undefined
           }
         />
       </div>
@@ -167,7 +178,7 @@ export function AuthenticatedDashboard({
   const [activePageLabel, setActivePageLabel] = useState(
     resources[0].pageLabel,
   );
-  const { announcement, ai_enabled: aiEnabled } = useAppStatus();
+  const { announcement, ai_enabled: aiEnabled, import_enabled: importEnabled } = useAppStatus();
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -175,6 +186,9 @@ export function AuthenticatedDashboard({
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddStart, setQuickAddStart] = useState<{ type: TransactionType; accountId: number }>();
   const [toast, setToast] = useState<{ text: string; transactionId?: number } | null>(null);
+  // The upload dialog is open when this holds a value; the file is what was dropped or pasted, if anything.
+  const [upload, setUpload] = useState<{ file: File | null } | null>(null);
+  const [fileOverPage, setFileOverPage] = useState(false);
   /** Goes up when quick add changes the records, so the open page loads them again. */
   const [dataVersion, setDataVersion] = useState(0);
   // Safe to read storage here: this only ever renders in the browser, after sign-in.
@@ -218,6 +232,66 @@ export function AuthenticatedDashboard({
     window.addEventListener("keydown", openWithKeyboard);
     return () => window.removeEventListener("keydown", openWithKeyboard);
   }, [openQuickAdd]);
+
+  const onDashboard =
+    (resources.find((resource) => resource.pageLabel === activePageLabel) ?? resources[0]).dashboard === true;
+  const canUpload = importEnabled && onDashboard;
+  const openUpload = useCallback((file?: File) => {
+    setToast(null);
+    setUpload({ file: file ?? null });
+  }, []);
+
+  // On the dashboard a receipt can be dropped anywhere, or a screenshot pasted, to start an upload.
+  useEffect(() => {
+    if (!canUpload) return;
+    const dialogOpen = () => document.querySelector('[role="dialog"]') !== null;
+    const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+    let depth = 0;
+
+    function enter(event: DragEvent) {
+      if (!carriesFiles(event) || dialogOpen()) return;
+      depth += 1;
+      setFileOverPage(true);
+    }
+    function over(event: DragEvent) {
+      if (carriesFiles(event) && !dialogOpen()) event.preventDefault();
+    }
+    function leave(event: DragEvent) {
+      if (!carriesFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setFileOverPage(false);
+    }
+    function drop(event: DragEvent) {
+      depth = 0;
+      setFileOverPage(false);
+      const file = event.dataTransfer?.files[0];
+      if (!file || dialogOpen()) return;
+      event.preventDefault();
+      openUpload(file);
+    }
+    function paste(event: ClipboardEvent) {
+      const typing =
+        event.target instanceof HTMLElement &&
+        event.target.closest("input, textarea, [contenteditable]");
+      const file = Array.from(event.clipboardData?.files ?? []).find(isImportFile);
+      if (typing || !file || dialogOpen()) return;
+      event.preventDefault();
+      openUpload(file);
+    }
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    window.addEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+      window.removeEventListener("paste", paste);
+      setFileOverPage(false);
+    };
+  }, [canUpload, openUpload]);
 
   useEffect(() => {
     if (!toast) return;
@@ -602,6 +676,7 @@ export function AuthenticatedDashboard({
                   refreshKey={dataVersion}
                   onViewTransactions={() => setActivePageLabel("Transactions")}
                   onViewInsights={() => setActivePageLabel("AI Insights")}
+                  onUpload={importEnabled ? openUpload : undefined}
                 />
               ) : activePage.actions ? (
                 <ResourceWorkspace
@@ -638,6 +713,26 @@ export function AuthenticatedDashboard({
             setActivePageLabel("Accounts");
           }}
         />
+      )}
+      {upload && (
+        <ImportDialog
+          initialFile={upload.file}
+          onClose={() => setUpload(null)}
+          onRecorded={(count) => {
+            setUpload(null);
+            forgetListPage("rows:Transactions");
+            setDataVersion((version) => version + 1);
+            setToast({ text: `Added ${count} transaction${count === 1 ? "" : "s"} from your upload` });
+          }}
+        />
+      )}
+      {fileOverPage && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-3xl border-2 border-dashed border-orange-400 bg-orange-50/85 backdrop-blur-sm">
+          <div className="text-center">
+            <p className="text-lg font-semibold text-orange-900">Drop to upload</p>
+            <p className="mt-1 text-sm text-orange-800">A receipt photo, or a CSV or TXT bank statement</p>
+          </div>
+        </div>
       )}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-28 z-40 flex justify-center sm:bottom-8">
         {toast && !quickAddOpen && (

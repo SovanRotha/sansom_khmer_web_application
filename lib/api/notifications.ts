@@ -17,7 +17,7 @@ export const notificationsApi = {
     const response = await apiRequest<ApiResource<NotificationPreferences>>("/notification-preferences");
     return response.data;
   },
-  updatePreferences: async (input: Partial<Pick<NotificationPreferences, "email_enabled" | "budget_alerts" | "savings_reminders" | "monthly_summary">>) => {
+  updatePreferences: async (input: Partial<Pick<NotificationPreferences, "email_enabled" | "budget_alerts" | "savings_reminders" | "monthly_summary" | "activity_alerts">>) => {
     const response = await apiRequest<ApiResource<NotificationPreferences>>("/notification-preferences", { method: "PUT", body: input });
     return response.data;
   },
