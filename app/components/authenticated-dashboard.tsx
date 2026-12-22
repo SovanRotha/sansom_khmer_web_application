@@ -17,6 +17,7 @@ import { QuickAdd, type TransactionType } from "./quick-add";
 import { ImportDialog, isImportFile } from "./import-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { UserAvatar } from "./user-avatar";
+import { MobileNavigation } from "./mobile-navigation";
 import { ResourceNavigation, type ResourceOption } from "./resource-navigation";
 import {
   ResourceTable,
@@ -181,7 +182,6 @@ export function AuthenticatedDashboard({
   const { announcement, ai_enabled: aiEnabled, import_enabled: importEnabled } = useAppStatus();
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddStart, setQuickAddStart] = useState<{ type: TransactionType; accountId: number }>();
@@ -601,58 +601,13 @@ export function AuthenticatedDashboard({
               </div>
             </header>
 
-            {/* The space at the end keeps the last buttons clear of the AI button. */}
-            <div className={`min-w-0 p-4 sm:p-5 lg:p-8 ${activePage.aiPage ? "" : "!pb-28"}`}>
+            {/* The space at the end keeps the last buttons clear of the page bar and the AI button. */}
+            <div className={`min-w-0 p-4 sm:p-5 lg:p-8 ${activePage.aiPage ? "max-lg:!pb-28" : "max-lg:!pb-48 lg:!pb-28"}`}>
               {announcement && (
                 <p role="status" className="mx-auto mb-5 max-w-[1500px] whitespace-pre-line rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800">
                   {announcement}
                 </p>
               )}
-              <div className="relative mb-5 lg:hidden">
-                <button
-                  type="button"
-                  aria-label={`Workspace menu, current page: ${activePageLabel}`}
-                  aria-expanded={mobileNavigationOpen}
-                  aria-controls="mobile-workspace-menu"
-                  onClick={() => setMobileNavigationOpen((open) => !open)}
-                  className="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-surface py-2.5 pl-3 pr-3.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-slate-500">
-                    <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-                    <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
-                    <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
-                    <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
-                  </svg>
-                  <span className="truncate">{activePageLabel}</span>
-                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`size-4 shrink-0 text-slate-400 transition-transform ${mobileNavigationOpen ? "rotate-180" : ""}`}>
-                    <path d="m5 7.5 5 5 5-5" />
-                  </svg>
-                </button>
-                {mobileNavigationOpen && (
-                  <nav id="mobile-workspace-menu" aria-label="Workspace pages" className="absolute left-0 top-full z-30 mt-2 max-h-[min(65vh,28rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-surface p-2 shadow-xl shadow-black/10">
-                    {navigationGroups.map(({ group, resources: groupedResources }) => (
-                      <div key={group} className="py-1">
-                        <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{group}</p>
-                        {groupedResources.map((resource) => (
-                          <button
-                            key={resource.label}
-                            type="button"
-                            aria-current={activePageLabel === resource.label ? "page" : undefined}
-                            onClick={() => {
-                              setActivePageLabel(resource.label);
-                              setMobileNavigationOpen(false);
-                            }}
-                            className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm transition ${activePageLabel === resource.label ? "bg-orange-50 font-semibold text-orange-700" : "text-slate-700 hover:bg-slate-50"}`}
-                          >
-                            {resource.label}
-                          </button>
-                        ))}
-                      </div>
-                    ))}
-                  </nav>
-                )}
-              </div>
-
               {logoutError && (
                 <p
                   role="alert"
@@ -696,6 +651,7 @@ export function AuthenticatedDashboard({
           </section>
         </div>
       </main>
+      <MobileNavigation groups={navigationGroups} activeLabel={activePageLabel} onSelect={setActivePageLabel} />
       {aiEnabled && !activePage.aiPage && <AiLauncher onClick={() => setActivePageLabel("AI Assistant")} />}
       {quickAddOpen && (
         <QuickAdd
@@ -734,7 +690,7 @@ export function AuthenticatedDashboard({
           </div>
         </div>
       )}
-      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-28 z-40 flex justify-center sm:bottom-8">
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center lg:bottom-8">
         {toast && !quickAddOpen && (
           <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-xl bg-slate-900 py-2.5 pl-4 pr-2.5 text-sm font-medium text-surface shadow-xl shadow-black/25">
             <span className="min-w-0 truncate">{toast.text}</span>

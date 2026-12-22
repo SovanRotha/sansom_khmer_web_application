@@ -14,11 +14,17 @@ type DragState = Position & {
 const STORAGE_KEY = "sansom_ai_launcher_position";
 const BUTTON_SIZE = 80;
 const EDGE_GAP = 12;
+/** Below the large-screen width the page bar takes the bottom of the screen. */
+const PAGE_BAR_HEIGHT = 72;
+
+function bottomReserve(): number {
+  return window.innerWidth < 1024 ? PAGE_BAR_HEIGHT : 0;
+}
 
 function clampPosition(position: Position): Position {
   return {
     x: Math.max(EDGE_GAP, Math.min(position.x, window.innerWidth - BUTTON_SIZE - EDGE_GAP)),
-    y: Math.max(EDGE_GAP, Math.min(position.y, window.innerHeight - BUTTON_SIZE - EDGE_GAP)),
+    y: Math.max(EDGE_GAP, Math.min(position.y, window.innerHeight - BUTTON_SIZE - EDGE_GAP - bottomReserve())),
   };
 }
 
@@ -47,7 +53,7 @@ export function AiLauncher({ onClick }: { onClick: () => void }) {
     const frame = window.requestAnimationFrame(() => {
       let initial = {
         x: window.innerWidth - BUTTON_SIZE - 24,
-        y: window.innerHeight - BUTTON_SIZE - 24,
+        y: window.innerHeight - BUTTON_SIZE - 24 - bottomReserve(),
       };
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -146,7 +152,7 @@ export function AiLauncher({ onClick }: { onClick: () => void }) {
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
       title="Ask Sansom AI · drag to move"
       style={position ? { left: position.x, top: position.y } : undefined}
-      className={`fixed z-30 flex size-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-[0_12px_35px_-10px_rgba(194,65,12,0.65)] transition-[transform,box-shadow] duration-200 hover:scale-105 hover:shadow-[0_16px_40px_-10px_rgba(194,65,12,0.75)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 focus-visible:ring-offset-2 ${position ? "" : "bottom-6 right-5 sm:bottom-8 sm:right-8"} ${dragging ? "cursor-grabbing" : "cursor-grab"} touch-none`}
+      className={`fixed z-30 flex size-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-[0_12px_35px_-10px_rgba(194,65,12,0.65)] transition-[transform,box-shadow] duration-200 hover:scale-105 hover:shadow-[0_16px_40px_-10px_rgba(194,65,12,0.75)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 focus-visible:ring-offset-2 ${position ? "" : "bottom-24 right-5 sm:right-8 lg:bottom-8"} ${dragging ? "cursor-grabbing" : "cursor-grab"} touch-none`}
     >
       <AiRobotIcon className="size-12 drop-shadow-sm" />
     </button>
