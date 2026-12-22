@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, authApi, type User } from "@/lib/api";
 import { useAppStatus } from "@/lib/app-status";
+import { BrandMark } from "./brand-mark";
 
 type AuthPanelProps = {
   onAuthenticated: (user: User) => void;
@@ -76,9 +77,12 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
   return (
     <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 shadow-xl shadow-slate-200/50">
-      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-emerald-600">
-        Sansom Finance
-      </p>
+      <div className="mb-5 flex items-center gap-3">
+        <BrandMark className="size-11" />
+        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-orange-700">
+          Sansom Finance
+        </p>
+      </div>
       <div key={mode} className={swapClass}>
         <h1 className="text-2xl font-semibold leading-9 sm:text-3xl tracking-tight text-slate-950">
           {registering ? "Create your account" : "Welcome back"}

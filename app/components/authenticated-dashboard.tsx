@@ -17,6 +17,7 @@ import { QuickAdd, type TransactionType } from "./quick-add";
 import { ImportDialog, isImportFile } from "./import-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { UserAvatar } from "./user-avatar";
+import { BrandMark } from "./brand-mark";
 import { MobileNavigation } from "./mobile-navigation";
 import { ResourceNavigation, type ResourceOption } from "./resource-navigation";
 import {
@@ -404,22 +405,7 @@ export function AuthenticatedDashboard({
             )}
             <div className="shrink-0 px-5 pb-5 pt-6">
               <div className={`flex items-center gap-3 ${sidebarCollapsed ? "flex-col" : ""}`}>
-                <span
-                  className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm shadow-black/20"
-                  aria-hidden="true"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="size-5"
-                  >
-                    <path d="M4 17.5 9 12l3 3 7-8M14 7h5v5" />
-                  </svg>
-                </span>
+                <BrandMark className="size-10 rounded-xl shadow-sm shadow-black/20" />
                 <span className={sidebarCollapsed ? "sr-only" : "whitespace-nowrap"}>
                   <span className="block text-sm font-bold tracking-tight text-slate-950">
                     Sansom
