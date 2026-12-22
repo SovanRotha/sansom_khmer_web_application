@@ -201,7 +201,7 @@ export function ImportDialog({
           <button type="button" disabled={busy} onClick={close} className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Close</button>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="text-sm font-semibold text-slate-700">
             Account
             <select value={account} onChange={(event) => changeAccount(event.target.value)} disabled={busy || accounts === null} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-surface px-3 py-2.5 font-normal">

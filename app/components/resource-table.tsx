@@ -549,7 +549,7 @@ export function ResourceTable({
       )}
 
       {dialogOpen && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
           <button
             type="button"
             aria-label="Close dialog"
@@ -564,7 +564,7 @@ export function ResourceTable({
             role="dialog"
             aria-modal="true"
             aria-labelledby="resource-dialog-title"
-            className="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-surface shadow-2xl"
+            className="relative z-10 max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-4xl overflow-y-auto rounded-2xl bg-surface shadow-2xl"
           >
             <form
               onSubmit={(event) => void submit(event)}
@@ -608,7 +608,7 @@ export function ResourceTable({
                   {error}
                 </p>
               )}
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {fields
                   .filter(
                     (field) =>
@@ -619,7 +619,7 @@ export function ResourceTable({
                   .map((field) => (
                   <label
                     key={field.name}
-                    className={`block text-base font-medium text-slate-700 ${
+                    className={`block min-w-0 text-base font-medium text-slate-700 ${
                       field.type === "textarea"
                         ? "sm:col-span-2 xl:col-span-3"
                         : field.type === "datetime-local"

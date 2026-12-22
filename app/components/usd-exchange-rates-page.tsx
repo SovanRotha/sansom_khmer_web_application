@@ -170,7 +170,7 @@ export function UsdExchangeRatesPage() {
         <button type="button" role="tab" aria-selected={activeTab === "compare"} onClick={() => setActiveTab("compare")} className={`rounded-xl px-5 py-3 text-sm font-semibold transition ${activeTab === "compare" ? "bg-orange-500 text-white shadow-sm hover:bg-orange-600" : "text-slate-600 hover:bg-surface/70"}`}>Compare rates</button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 to-surface p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Currency coverage</p>
           <p className="mt-2 text-2xl font-semibold text-slate-950">{rates.length}</p>

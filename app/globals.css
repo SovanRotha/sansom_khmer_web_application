@@ -165,6 +165,22 @@ select:not([multiple]) {
   }
 }
 
+/* iPhone Safari gives date and time boxes a minimum width of their own and centres the text,
+   which pushes forms wider than the screen. Make them size like every other box. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  text-align: left;
+}
+
 /* The app's own calendar button replaces the browser's. */
 .date-field input::-webkit-calendar-picker-indicator {
   display: none;

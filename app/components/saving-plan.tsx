@@ -114,7 +114,7 @@ function PlanSetup({
       }}
       className="space-y-5"
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">
           I want to save
           <span className="mt-1.5 flex items-center rounded-lg border border-slate-200 bg-surface focus-within:ring-2 focus-within:ring-orange-400">
