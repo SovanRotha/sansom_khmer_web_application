@@ -6,6 +6,7 @@ export {
 } from "./client";
 export { authApi } from "./auth";
 export { aiApi } from "./ai";
+export { feedbackApi } from "./feedback";
 export { notificationsApi } from "./notifications";
 export { usersApi, userProfilesApi, userSettingsApi } from "./users";
 export {

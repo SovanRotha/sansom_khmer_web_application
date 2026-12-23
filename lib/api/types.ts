@@ -412,3 +412,17 @@ export type BillReminder = {
   created_at: string;
   updated_at: string;
 };
+
+export type FeedbackType = "bug" | "suggestion" | "other";
+
+export type FeedbackStatus = "open" | "reviewing" | "resolved" | "closed";
+
+export type UserFeedback = {
+  id: number;
+  user_id: number;
+  type: FeedbackType;
+  subject: string;
+  message: string;
+  status: FeedbackStatus;
+  created_at: string;
+};

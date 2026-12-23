@@ -62,6 +62,7 @@ type ResourceDefinition = ResourceOption & {
   aiPage?: boolean;
   aiInsightsPage?: boolean;
   usdRatesPage?: boolean;
+  feedbackPage?: boolean;
   pageLabel: string;
   pageGroup: string;
   description?: string;
@@ -676,7 +677,14 @@ const resources: ResourceDefinition[] = [
       group: "Planning",
       description: "Track upcoming bills, due dates, and payment status.",
     },
-  ),
+  ),  {
+    label: "Feedback",
+    group: "Support",
+    fields: [],
+    feedbackPage: true,
+    pageLabel: "Feedback",
+    pageGroup: "Support",
+  },
 ];
 
 const resourcesWithoutAi = resources.filter(({ aiPage, aiInsightsPage }) => !aiPage && !aiInsightsPage);

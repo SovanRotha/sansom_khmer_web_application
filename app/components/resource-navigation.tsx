@@ -28,6 +28,7 @@ export const pageIcons: Record<string, string> = {
   "AI Assistant": "M12 3v2m0 14v2m9-9h-2M5 12H3m15.4-6.4-1.4 1.4M7 17l-1.4 1.4m12.8 0L17 17M7 7 5.6 5.6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   "AI Insights": "M4 19V5m0 14h16M8 15l3-4 3 2 5-7",
   "Currency Comparison": "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7",
+  Feedback: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5",
 };
 
 /** A page without its own icon gets a plain page. */
