@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   attachmentsApi,
   authApi,
@@ -681,7 +681,19 @@ const resources: ResourceDefinition[] = [
 
 const resourcesWithoutAi = resources.filter(({ aiPage, aiInsightsPage }) => !aiPage && !aiInsightsPage);
 
-export function Dashboard() {
+/** The welcome page: what Sansom is beside the sign-in card. On phones the card comes first. */
+function PublicView({ intro, children, className = "" }: { intro?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <main className={`min-h-screen bg-slate-50 px-4 py-10 sm:py-14 ${className}`}>
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-16">
+        {intro}
+        <div className="order-first min-w-0 lg:order-none">{children}</div>
+      </div>
+    </main>
+  );
+}
+
+export function Dashboard({ intro }: { intro?: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   // Starts true on the server and in the browser so both render the same HTML.
   const [checkingSession, setCheckingSession] = useState(true);
@@ -699,10 +711,16 @@ export function Dashboard() {
   }, [maintenance]);
 
   if (checkingSession) {
+    // A browser that has signed in before waits for its dashboard; everyone else, search engines too, sees the welcome page.
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-sm text-slate-500">Checking session...</p>
-      </main>
+      <>
+        <div role="status" className="session-wait min-h-screen items-center justify-center bg-slate-50">
+          <p className="text-sm text-slate-500">Checking session...</p>
+        </div>
+        <PublicView intro={intro} className="session-check">
+          <div aria-hidden="true" className="mx-auto h-[30rem] w-full max-w-md rounded-3xl border border-slate-200 bg-surface shadow-xl shadow-slate-200/50" />
+        </PublicView>
+      </>
     );
   }
 
@@ -719,9 +737,9 @@ export function Dashboard() {
 
   if (!user) {
     return (
-      <main className="flex min-h-screen items-center bg-slate-50 px-4 py-12">
+      <PublicView intro={intro}>
         <AuthPanel onAuthenticated={setUser} />
-      </main>
+      </PublicView>
     );
   }
 

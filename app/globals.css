@@ -165,6 +165,19 @@ select:not([multiple]) {
   }
 }
 
+/* While the session is checked, a browser that has signed in before sees a short wait, not the welcome page. */
+.session-wait {
+  display: none;
+}
+
+html[data-session] .session-wait {
+  display: flex;
+}
+
+html[data-session] .session-check {
+  display: none;
+}
+
 /* iPhone Safari gives date and time boxes a minimum width of their own and centres the text,
    which pushes forms wider than the screen. Make them size like every other box. */
 input[type="date"],
@@ -179,6 +192,12 @@ input[type="datetime-local"] {
 input::-webkit-date-and-time-value {
   min-height: 1.5em;
   text-align: left;
+}
+
+/* The eye button replaces the browser's own show-password button. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
 }
 
 /* The app's own calendar button replaces the browser's. */

@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, authApi, type User } from "@/lib/api";
 import { useAppStatus } from "@/lib/app-status";
 import { BrandMark } from "./brand-mark";
+import { PasswordInput } from "./password-input";
 
 type AuthPanelProps = {
   onAuthenticated: (user: User) => void;
@@ -77,16 +78,17 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
   return (
     <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 shadow-xl shadow-slate-200/50">
-      <div className="mb-5 flex items-center gap-3">
+      {/* Large screens show the logo beside the card already. */}
+      <div className="mb-5 flex items-center gap-3 lg:hidden">
         <BrandMark className="size-11" />
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-orange-700">
           Sansom Finance
         </p>
       </div>
       <div key={mode} className={swapClass}>
-        <h1 className="text-2xl font-semibold leading-9 sm:text-3xl tracking-tight text-slate-950">
+        <h2 className="text-2xl font-semibold leading-9 sm:text-3xl tracking-tight text-slate-950">
           {registering ? "Create your account" : "Welcome back"}
-        </h1>
+        </h2>
         <p className="mt-2 text-sm leading-6 text-slate-500 sm:min-h-12">
           {registering
             ? "Start tracking your accounts, transactions, budgets, and goals in one place."
@@ -143,31 +145,33 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </label>
-        <label className="block pb-4 text-base font-medium text-slate-700">
-          Password
-          <input
+        <div className="block pb-4 text-base font-medium text-slate-700">
+          <label htmlFor="sign-in-password">Password</label>
+          <PasswordInput
+            id="sign-in-password"
             name="password"
-            type="password"
             autoComplete={registering ? "new-password" : "current-password"}
             required
             minLength={8}
             placeholder="At least 8 characters"
-            className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            wrapperClassName="mt-1.5"
+            className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
-        </label>
+        </div>
         <CollapsibleField open={registering}>
-          <label className="block pb-4 text-base font-medium text-slate-700">
-            Confirm password
-            <input
+          <div className="block pb-4 text-base font-medium text-slate-700">
+            <label htmlFor="sign-in-password-confirm">Confirm password</label>
+            <PasswordInput
+              id="sign-in-password-confirm"
               name="password_confirmation"
-              type="password"
               autoComplete="new-password"
               required
               minLength={8}
               placeholder="Re-enter your password"
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              wrapperClassName="mt-1.5"
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
-          </label>
+          </div>
         </CollapsibleField>
 
         {error && (

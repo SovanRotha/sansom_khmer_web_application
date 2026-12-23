@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { setTheme } from "@/lib/theme";
 import { DateField } from "./date-field";
+import { PasswordInput } from "./password-input";
 import { useTheme } from "./theme-toggle";
 import { UserAvatar } from "./user-avatar";
 
@@ -288,17 +289,18 @@ export function AccountPanel({
               </div>
             </div>
           </div>
-          <label className="text-base font-medium text-slate-700 sm:col-span-2">
-            New password
-            <input
+          <div className="text-base font-medium text-slate-700 sm:col-span-2">
+            <label htmlFor="account-new-password">New password</label>
+            <PasswordInput
+              id="account-new-password"
               name="password"
-              type="password"
               minLength={8}
               autoComplete="new-password"
               placeholder="Leave blank to keep your current password"
-              className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              wrapperClassName="mt-1.5"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
-          </label>
+          </div>
         </div>
 
         <div className="mb-6 mt-9 border-t border-slate-100 pt-7">
