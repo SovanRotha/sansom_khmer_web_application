@@ -155,9 +155,8 @@ export function UsdExchangeRatesPage() {
     <section className="mx-auto max-w-[1400px] space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Live currency reference</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-950">Currency comparison</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Choose any active currency as your base and compare its value with every other currency. USD remains available as the default.</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">Currency comparison</h1>
+          <p className="mt-1 text-sm text-slate-500">Live rates for any currency.</p>
         </div>
         <button type="button" onClick={refreshRates} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-60">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`size-4 ${loading ? "animate-spin" : ""}`}><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" /></svg>
@@ -172,9 +171,9 @@ export function UsdExchangeRatesPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 to-surface p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Currency coverage</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Currencies</p>
           <p className="mt-2 text-2xl font-semibold text-slate-950">{rates.length}</p>
-          <p className="mt-1 text-xs text-slate-500">Currencies returned by FastForex</p>
+          <p className="mt-1 text-xs text-slate-500">Available now</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-surface p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current time · Cambodia</p>
@@ -187,9 +186,7 @@ export function UsdExchangeRatesPage() {
 
       {activeTab === "convert" ? <section className="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-br from-surface via-surface to-orange-50 shadow-xl shadow-black/5">
         <div className="border-b border-orange-100 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-100 px-5 py-6 text-slate-950 sm:px-8">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Live mid-market converter</p>
-          <h2 className="mt-2 text-xl font-semibold sm:text-2xl">Convert currencies</h2>
-          <p className="mt-1 text-sm text-slate-600">Enter an amount and choose any currencies supported by FastForex.</p>
+          <h2 className="text-xl font-semibold sm:text-2xl">Convert currencies</h2>
         </div>
         <div className="space-y-5 p-5 sm:p-8">
           <div className="grid items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
@@ -219,11 +216,11 @@ export function UsdExchangeRatesPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100/80 px-4 py-3">
-            <p className="text-sm font-medium text-slate-700">{conversionRate === null ? "Enter an amount and convert to get a live quote" : `1 ${fromCode} = ${formatRate(conversionRate)} ${toCode}`}</p>
-            <p className="text-xs text-slate-500">FastForex midpoint rate</p>
+            <p className="text-sm font-medium text-slate-700">{conversionRate === null ? "Enter an amount, then convert" : `1 ${fromCode} = ${formatRate(conversionRate)} ${toCode}`}</p>
+            <p className="text-xs text-slate-500">Mid-market rate</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-xl text-xs leading-5 text-slate-400">Reference conversion only. Banks and money-transfer providers may apply fees or different rates.</p>
+            <p className="max-w-xl text-xs leading-5 text-slate-400">For reference. Banks may charge fees.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void convertAmount()} disabled={converting || rates.length === 0} className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-60">{converting ? "Converting…" : "Convert amount"}</button>
               <button type="button" onClick={() => setActiveTab("compare")} className="rounded-xl border border-slate-200 bg-surface px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50">Compare all currencies</button>
@@ -234,7 +231,7 @@ export function UsdExchangeRatesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:px-6">
           <div>
             <h2 className="text-base font-semibold text-slate-900">{baseCurrency ? `Compared with ${baseCurrency.code}` : "Currency comparison"}</h2>
-            <p className="mt-1 text-xs text-slate-500">Cross-rates are calculated from FastForex’s USD reference rates and may differ from your bank.</p>
+            <p className="mt-1 text-xs text-slate-500">May differ from your bank.</p>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
             <label className="sr-only" htmlFor="currency-base-select">Compare from currency</label>

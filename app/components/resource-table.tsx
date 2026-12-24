@@ -10,6 +10,9 @@ import { DateField } from "./date-field";
 import { DateTimeField } from "./date-time-field";
 import { ImportDialog } from "./import-dialog";
 import { Pagination, usePagination } from "./pagination";
+import { Icon } from "./line-icons";
+import { Skeleton } from "./motion";
+import { PandaEmpty } from "./panda";
 
 export type ResourceField = {
   name: string;
@@ -84,6 +87,31 @@ function displayValue(value: unknown): string {
   }
 
   return String(value);
+}
+
+/** A value as a table cell shows it: numbers grouped and rounded, yes or no as a tick or a dash. */
+function cellValue(field: ResourceField | undefined, value: unknown): ReactNode {
+  if (field?.type === "boolean" || typeof value === "boolean") {
+    const yes = value === true || value === 1 || value === "1" || value === "true";
+    return yes ? (
+      <span className="inline-flex size-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+        <Icon name="check" />
+        <span className="sr-only">Yes</span>
+      </span>
+    ) : (
+      <span className="text-slate-400">
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">No</span>
+      </span>
+    );
+  }
+  if (field?.type === "number" && value !== null && value !== "" && Number.isFinite(Number(value))) {
+    const number = Number(value);
+    // 12000.0000 shows as 12,000 and 35.5 as 35.50.
+    const decimals = Number.isInteger(number) ? 0 : 2;
+    return number.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  }
+  return displayValue(value);
 }
 
 function csvCell(value: unknown): string {
@@ -495,34 +523,44 @@ export function ResourceTable({
               {importEnabled && <button
                 type="button"
                 onClick={() => setImportOpen(true)}
-                className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
+                aria-label="Import a bank file"
+                title="Import a bank file"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
               >
-                Import bank file
+                <Icon name="upload" />
+                Import
               </button>}
               <button
                 type="button"
                 onClick={exportTransactionsCsv}
                 disabled={loading || rows.length === 0}
-                className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Export as CSV"
+                title="Export as CSV"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Export CSV
+                <Icon name="download" />
+                CSV
               </button>
             </>
           )}
           <button
             type="button"
             onClick={onAdd ?? (() => openForm(null))}
-            className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
+            aria-label={title === "Transactions" || title === "Accounts" ? `Add ${recordLabel}` : "Add record"}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
           >
-            {title === "Transactions" || title === "Accounts" ? `Add ${recordLabel}` : "Add record"}
+            <Icon name="plus" />
+            Add
           </button>
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={loading}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            aria-label={loading && rows.length > 0 ? "Refreshing" : "Refresh"}
+            title="Refresh"
+            className="flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
           >
-            {loading && rows.length > 0 ? "Refreshing…" : "Refresh"}
+            <Icon name="refresh" className={`size-4 ${loading && rows.length > 0 ? "animate-spin" : ""}`} />
           </button>
         </div>
       </header>
@@ -585,11 +623,9 @@ export function ResourceTable({
                       ? `Edit ${recordLabel}`
                       : `New ${recordLabel}`}
                   </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {title === "Transactions" && !editing
-                      ? "Enter the essentials. Date, time, and currency are filled in automatically."
-                      : "Complete the fields below and save your changes."}
-                  </p>
+                  {title === "Transactions" && !editing && (
+                    <p className="mt-1 text-sm text-slate-500">Date and currency are filled in for you.</p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -817,11 +853,19 @@ export function ResourceTable({
       )}
 
       {loading && rows.length === 0 ? (
-        <div className="p-8 text-sm text-slate-500">Loading records...</div>
-      ) : rows.length === 0 ? (
-        <div className="p-8 text-sm text-slate-500">
-          No records yet. Add one above to get started.
+        <div role="status" className="space-y-4 p-5">
+          <span className="sr-only">Loading records…</span>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex items-center gap-4">
+              <Skeleton className="h-4 w-8" />
+              <Skeleton className={`h-4 ${["w-1/4", "w-1/3", "w-1/5", "w-2/7", "w-1/4"][i]}`} />
+              <Skeleton className="h-4 flex-1" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
         </div>
+      ) : rows.length === 0 ? (
+        <PandaEmpty title="Nothing here yet" />
       ) : renderRows ? (
         <CustomRows
           render={renderRows}
@@ -901,7 +945,7 @@ export function ResourceTable({
                               : "Unavailable"
                             : "Loading…")
                         ) : (
-                          displayValue(value)
+                          cellValue(field, value)
                         )}
                       </td>
                     );

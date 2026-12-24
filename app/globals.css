@@ -239,3 +239,126 @@ input::-ms-clear {
 @media (prefers-reduced-motion: reduce) {
   .balance-change { animation: none; }
 }
+
+/* Sansom's panda blinks now and then, covers its eyes while a password is typed, and waves hello. */
+.panda .panda-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: panda-blink 5s infinite;
+}
+
+.panda .panda-paw {
+  transition: transform 300ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.panda[data-shy] .panda-paw {
+  transform: var(--paw-move);
+}
+
+.panda-hello {
+  transform-origin: 50% 85%;
+  animation: panda-hello 1.6s ease-in-out 0.4s 2;
+}
+
+.panda-float {
+  animation: panda-float 3.2s ease-in-out infinite;
+}
+
+@keyframes panda-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.confetti-piece {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  animation: confetti 1.2s cubic-bezier(0.2, 0.8, 0.4, 1) forwards;
+}
+
+@keyframes confetti {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(1); }
+}
+
+/* A message rises into view. */
+.toast-in {
+  animation: toast-in 320ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+}
+
+@keyframes panda-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+
+@keyframes panda-hello {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-10deg); }
+  60% { transform: rotate(8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panda .panda-eyes,
+  .panda-hello,
+  .panda-float,
+  .toast-in { animation: none; }
+  .confetti-piece { display: none; }
+  .panda .panda-paw { transition: none; }
+}
+
+/* Loading shapes shimmer from left to right. */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-slate-200) 25%, var(--color-slate-100) 45%, var(--color-slate-200) 65%);
+  background-size: 300% 100%;
+  animation: skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton {
+  from { background-position: 100% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* A page slides gently into view when it is opened. */
+.page-enter {
+  animation: page-enter 320ms ease-out;
+}
+
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+/* Cards rise in one after another. */
+.stagger > * {
+  animation: page-enter 450ms ease-out both;
+}
+
+.stagger > :nth-child(2) { animation-delay: 50ms; }
+.stagger > :nth-child(3) { animation-delay: 100ms; }
+.stagger > :nth-child(4) { animation-delay: 150ms; }
+.stagger > :nth-child(5) { animation-delay: 200ms; }
+.stagger > :nth-child(6) { animation-delay: 250ms; }
+.stagger > :nth-child(n + 7) { animation-delay: 300ms; }
+
+/* Progress bars fill from the left when they first show. */
+.bar-grow {
+  transform-origin: left;
+  animation: bar-grow 900ms cubic-bezier(0.2, 0.8, 0.3, 1) both 150ms;
+}
+
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .page-enter,
+  .stagger > *,
+  .bar-grow { animation: none; }
+}

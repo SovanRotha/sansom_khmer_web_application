@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { aiApi, ApiError, type AiConversation, type AiMessage } from "@/lib/api";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
+import { SkeletonList } from "./motion";
+import { PandaFace } from "./panda";
 
 type ChatMessage = AiMessage & { sendStatus?: "sending" | "failed" };
 
@@ -12,28 +14,6 @@ const suggestions = [
   "How are my savings goals progressing?",
   "What bills are coming up soon?",
 ];
-
-export function AiRobotIcon({ className = "size-5" }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" className={className}>
-      <path d="M32 7v8" stroke="#fff7ed" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="32" cy="7" r="4" fill="#fed7aa" stroke="#fff7ed" strokeWidth="2" />
-      <rect x="5" y="27" width="10" height="17" rx="5" fill="#fed7aa" stroke="#fff7ed" strokeWidth="2" />
-      <rect x="49" y="27" width="10" height="17" rx="5" fill="#fed7aa" stroke="#fff7ed" strokeWidth="2" />
-      <rect x="12" y="15" width="40" height="39" rx="14" fill="#fff7ed" stroke="#fff" strokeWidth="3" />
-      <path d="M22 53v4m20-4v4" stroke="#fff7ed" strokeWidth="4" strokeLinecap="round" />
-      <path d="M22 58h20" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <rect x="18" y="22" width="28" height="24" rx="9" fill="#263449" />
-      <circle cx="26" cy="32" r="3.5" fill="#fb923c" />
-      <circle cx="38" cy="32" r="3.5" fill="#fb923c" />
-      <circle cx="27" cy="31" r="1" fill="#fff7ed" />
-      <circle cx="39" cy="31" r="1" fill="#fff7ed" />
-      <path d="M26 39c1.7 2 3.7 3 6 3s4.3-1 6-3" stroke="#fff7ed" strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="17" cy="49" r="1.5" fill="#fdba74" />
-      <circle cx="47" cy="49" r="1.5" fill="#fdba74" />
-    </svg>
-  );
-}
 
 export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) {
   const [conversations, setConversations] = useCachedState<AiConversation[]>("ai:conversations", []);
@@ -181,10 +161,9 @@ export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) 
     <section className="mx-auto max-w-[1400px] space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Sansom intelligence</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">AI finance assistant</h1>
-          <p className="mt-1 text-sm text-slate-500">Ask questions about your records or generate personal finance insights.</p>
-          <p className="mt-1 text-xs text-slate-400">Your recent finance records are processed by your configured OpenRouter model to answer.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">AI finance assistant</h1>
+          <p className="mt-1 text-sm text-slate-500">Ask anything about your money.</p>
+          <p className="mt-1 text-xs text-slate-400">Answers use your recent records.</p>
         </div>
         <button type="button" onClick={onOpenInsights} className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-800 transition hover:bg-orange-100">View financial insights</button>
       </header>
@@ -196,7 +175,7 @@ export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) 
             <button type="button" onClick={newConversation} className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600">+ New conversation</button>
             <h2 className="mb-2 mt-6 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">Recent conversations</h2>
             <div key={page} className="max-h-48 space-y-1 overflow-y-auto lg:max-h-none">
-              {loading ? <p className="px-2 py-3 text-sm text-slate-400">Loading...</p> : conversations.length ? pageItems.map((conversation) => (
+              {loading ? <SkeletonList rows={3} label="Loading conversations" className="px-2 py-3" /> : conversations.length ? pageItems.map((conversation) => (
                 <button key={conversation.id} type="button" onClick={() => void openConversation(conversation)} className={`w-full rounded-lg px-3 py-2.5 text-left transition ${conversationId === conversation.id ? "bg-surface text-slate-950 shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:bg-surface hover:text-slate-900"}`}>
                   <span className="block truncate text-sm font-medium">{conversation.title || "Finance conversation"}</span>
                   <span className="mt-1 block truncate text-xs text-slate-400">{conversation.latest_message?.content || "Start chatting"}</span>
@@ -210,18 +189,16 @@ export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) 
             <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
               {messages.length === 0 ? (
                 <div className="mx-auto flex min-h-[420px] max-w-2xl flex-col justify-center">
-                  <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
-                    <AiRobotIcon className="size-8" />
-                  </div>
+                  <PandaFace className="panda-hello mb-3 size-16" />
                   <h2 className="text-xl font-semibold text-slate-950">Your finances, made clearer</h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">Ask Sansom AI about spending, goals, budgets, and upcoming bills. It uses your finance records to answer.</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">Ask about spending, goals, budgets or bills.</p>
                   <div className="mt-6 grid gap-2 sm:grid-cols-3">
                     {suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => setDraft(suggestion)} className="rounded-xl border border-slate-200 bg-surface p-3 text-left text-xs leading-5 text-slate-600 transition hover:border-orange-200 hover:bg-orange-50/50">{suggestion}</button>)}
                   </div>
                 </div>
               ) : messages.map((message) => (
                 <div key={message.id} className={`flex items-end gap-2 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-                  {message.role !== "user" && <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><AiRobotIcon /></span>}
+                  {message.role !== "user" && <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-100"><PandaFace className="size-8" /></span>}
                   <article className={`min-w-0 max-w-[90%] rounded-2xl px-4 py-3 sm:max-w-[78%] ${message.role === "user" ? "rounded-br-md bg-orange-500 text-white" : "rounded-bl-md border border-slate-200 bg-slate-50 text-slate-800"}`}>
                     <p className="mb-1 text-[10px] font-bold uppercase tracking-wide opacity-65">{message.role === "user" ? "You" : "Sansom AI"}</p>
                     <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{message.content}</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { AiRobotIcon } from "./ai-workspace";
+import { PandaFace } from "./panda";
 
 type Position = { x: number; y: number };
 type DragState = Position & {
@@ -154,7 +154,7 @@ export function AiLauncher({ onClick }: { onClick: () => void }) {
       style={position ? { left: position.x, top: position.y } : undefined}
       className={`fixed z-30 flex size-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-[0_12px_35px_-10px_rgba(194,65,12,0.65)] transition-[transform,box-shadow] duration-200 hover:scale-105 hover:shadow-[0_16px_40px_-10px_rgba(194,65,12,0.75)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 focus-visible:ring-offset-2 ${position ? "" : "bottom-24 right-5 sm:right-8 lg:bottom-8"} ${dragging ? "cursor-grabbing" : "cursor-grab"} touch-none`}
     >
-      <AiRobotIcon className="size-12 drop-shadow-sm" />
+      <PandaFace className="size-16 drop-shadow-sm" />
     </button>
   );
 }

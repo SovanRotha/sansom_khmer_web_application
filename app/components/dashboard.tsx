@@ -50,6 +50,7 @@ import type {
   ResourceField,
   ResourceRow,
 } from "./resource-table";
+import { PandaFace } from "./panda";
 import type { ResourceOption } from "./resource-navigation";
 import type { ResourceApi } from "@/lib/api/resource";
 
@@ -465,7 +466,7 @@ const resources: ResourceDefinition[] = [
     usdRatesPage: true,
     pageLabel: "Currency Comparison",
     pageGroup: "Setup",
-    description: "Live reference rates for your currencies compared with the US dollar.",
+    description: "Live rates against the US dollar.",
   },
   defineResource<Currency>(
     "Currencies",
@@ -477,7 +478,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Currencies & rates",
       group: "Setup",
-      description: "Choose the currencies used across your finance records.",
+      description: "The currencies you use.",
     },
   ),
   defineResource<FinancialAccount>(
@@ -490,7 +491,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Accounts",
       group: "Setup",
-      description: "See what is in each account, and move money in, out, or between them.",
+      description: "Your money, account by account.",
     },
   ),
   defineResource<FinancialInstitution>(
@@ -506,7 +507,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Accounts",
       group: "Setup",
-      description: "Manage banks and financial providers linked to your accounts.",
+      description: "Your banks and providers.",
     },
   ),
   defineResource<TransactionCategory>(
@@ -519,7 +520,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Categories & tags",
       group: "Organize",
-      description: "Organize transactions with categories and reusable tags.",
+      description: "Group your spending.",
     },
   ),
   defineResource<TransactionTag>(
@@ -532,7 +533,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Categories & tags",
       group: "Organize",
-      description: "Create labels you can assign to transactions.",
+      description: "Labels for transactions.",
     },
   ),
   defineResource<TransactionTagAssignment>(
@@ -545,7 +546,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Categories & tags",
       group: "Organize",
-      description: "Connect existing tags to specific transactions.",
+      description: "Tags on each transaction.",
     },
   ),
   defineResource<Transaction>(
@@ -558,7 +559,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Transactions",
       group: "Activity",
-      description: "Record and review your income, expenses, and transfers.",
+      description: "Money in, out and between accounts.",
     },
   ),
   defineResource<RecurringTransaction>(
@@ -571,7 +572,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Transactions",
       group: "Activity",
-      description: "Manage scheduled transactions and their next due dates.",
+      description: "Payments that repeat.",
     },
   ),
   defineResource<TransactionImport>(
@@ -584,7 +585,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Imports",
       group: "Activity",
-      description: "Track statement import jobs and their processing status.",
+      description: "Your uploaded statements.",
     },
   ),
   defineResource<ImportedTransaction>(
@@ -597,7 +598,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Imports",
       group: "Activity",
-      description: "Review individual rows produced by your statement imports.",
+      description: "Rows from each upload.",
     },
   ),
   defineResource<Budget>(
@@ -610,7 +611,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Budgets",
       group: "Planning",
-      description: "Set spending limits and review category allocations.",
+      description: "Your spending limits.",
     },
   ),
   defineResource<BudgetCategory>(
@@ -623,7 +624,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Budgets",
       group: "Planning",
-      description: "Assign category-level amounts within each budget.",
+      description: "Limits by category.",
     },
   ),
   defineResource<Goal>(
@@ -636,7 +637,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Savings goals",
       group: "Planning",
-      description: "Set savings targets and follow your progress.",
+      description: "What you are saving for.",
     },
   ),
   defineResource<GoalContribution>(
@@ -649,7 +650,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Savings goals",
       group: "Planning",
-      description: "Record deposits made toward your savings goals.",
+      description: "Money added to goals.",
     },
   ),
   defineResource<Attachment>(
@@ -662,7 +663,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Transactions",
       group: "Activity",
-      description: "Keep supporting files attached to the transactions they document.",
+      description: "Receipts and files.",
     },
   ),
   defineResource<BillReminder>(
@@ -675,7 +676,7 @@ const resources: ResourceDefinition[] = [
     {
       label: "Bills",
       group: "Planning",
-      description: "Track upcoming bills, due dates, and payment status.",
+      description: "What is due, and when.",
     },
   ),  {
     label: "Feedback",
@@ -692,8 +693,11 @@ const resourcesWithoutAi = resources.filter(({ aiPage, aiInsightsPage }) => !aiP
 /** The welcome page: what Sansom is beside the sign-in card. On phones the card comes first. */
 function PublicView({ intro, children, className = "" }: { intro?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <main className={`min-h-screen bg-slate-50 px-4 py-10 sm:py-14 ${className}`}>
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-16">
+    <main className={`relative min-h-screen overflow-hidden bg-slate-50 px-4 py-10 sm:py-14 ${className}`}>
+      {/* Soft warm glows behind the page. */}
+      <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 size-[30rem] rounded-full bg-orange-200/50 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-amber-200/50 blur-3xl" />
+      <div className="relative mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-16">
         {intro}
         <div className="order-first min-w-0 lg:order-none">{children}</div>
       </div>
@@ -722,8 +726,9 @@ export function Dashboard({ intro }: { intro?: ReactNode }) {
     // A browser that has signed in before waits for its dashboard; everyone else, search engines too, sees the welcome page.
     return (
       <>
-        <div role="status" className="session-wait min-h-screen items-center justify-center bg-slate-50">
-          <p className="text-sm text-slate-500">Checking session...</p>
+        <div role="status" className="session-wait min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
+          <PandaFace className="panda-float size-20" />
+          <p className="text-sm text-slate-500">Loading your money…</p>
         </div>
         <PublicView intro={intro} className="session-check">
           <div aria-hidden="true" className="mx-auto h-[30rem] w-full max-w-md rounded-3xl border border-slate-200 bg-surface shadow-xl shadow-slate-200/50" />

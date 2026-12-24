@@ -16,6 +16,7 @@ import {
 import { formatAccountMoney } from "@/lib/accounts";
 import { localDateKey, parseRecordDate } from "@/lib/dates";
 import { DateField } from "./date-field";
+import { Skeleton } from "./motion";
 
 type Frequency = Exclude<SavingPlanFrequency, "recommended">;
 
@@ -282,7 +283,7 @@ function Tracker({
           </p>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-orange-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label="Saved so far">
-          <div className="h-full rounded-full bg-orange-500 transition-[width]" style={{ width: `${progress}%` }} />
+          <div className="bar-grow h-full rounded-full bg-orange-500 transition-[width]" style={{ width: `${progress}%` }} />
         </div>
         {behind > 0 && (
           <p className="mt-3 text-sm text-amber-900">
@@ -518,7 +519,13 @@ export function SavingPlanDialog({ goal: start, onClose, onChanged }: { goal: Go
 
         <div className="mt-5">
           {plan === null && !error ? (
-            <p className="text-sm text-slate-500">Loading the plan…</p>
+            <div role="status" className="space-y-3">
+              <span className="sr-only">Loading the plan…</span>
+              <Skeleton className="h-3 w-full rounded-full" />
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                {Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
+              </div>
+            </div>
           ) : view === "setup" ? (
             <PlanSetup key={`${goal.target_amount}-${goal.target_date}`} goal={goal} plan={plan} busy={busy} onMake={make} onCancel={hasSteps ? () => setView("tracker") : undefined} />
           ) : view === "sheet" ? (

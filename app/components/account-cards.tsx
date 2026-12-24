@@ -6,6 +6,7 @@ import { getStorageUrl, transactionsApi, type FinancialAccount, type Transaction
 import { accountMoneyParts, accountMovements, formatAccountMoney } from "@/lib/accounts";
 import { formatRecordDate, parseRecordDate } from "@/lib/dates";
 import { useCachedState } from "@/lib/page-cache";
+import { Skeleton } from "./motion";
 import type { TransactionType } from "./quick-add";
 
 const typeDetails: Record<string, { icon: string; label: string }> = {
@@ -47,7 +48,13 @@ function Balance({ account }: { account: FinancialAccount }) {
   }
 
   if (typeof balance !== "number") {
-    return <p className="text-sm text-slate-500">{balance === null ? "Needs an exchange rate" : "Loading…"}</p>;
+    if (balance === null) return <p className="text-sm text-slate-500">Needs an exchange rate</p>;
+    return (
+      <span role="status">
+        <span className="sr-only">Loading…</span>
+        <Skeleton className="h-9 w-36" />
+      </span>
+    );
   }
   return (
     <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

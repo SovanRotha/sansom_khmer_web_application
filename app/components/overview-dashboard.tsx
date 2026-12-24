@@ -41,6 +41,9 @@ import {
 import { parseRecordDate as parseDate } from "@/lib/dates";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
+import { IconTile } from "./line-icons";
+import { CountUp, Skeleton } from "./motion";
+import { PandaEmpty, PandaFace } from "./panda";
 
 type Period = "week" | "month" | "year";
 type SpendingView = "chart" | "calendar" | "table";
@@ -56,6 +59,15 @@ type OverviewData = {
   currencies: Currency[];
   exchangeRates: ExchangeRate[];
 };
+
+
+/** A hello that fits the time of day. */
+function greeting(name: string): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return `Good morning, ${name} ☀️`;
+  if (hour < 18) return `Good afternoon, ${name} 🌤️`;
+  return `Good evening, ${name} 🌙`;
+}
 
 function getRange(period: Period, now: Date): DateRange {
   const end = new Date(now);
@@ -379,7 +391,7 @@ function UploadCard({ onUpload }: { onUpload: (file?: File) => void }) {
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-semibold text-slate-900">Upload a receipt or bank statement</h2>
         <p className="mt-0.5 text-sm text-slate-500">
-          Drop a photo, CSV or TXT file here, or paste a screenshot. Sansom reads it and you check before anything is saved.
+          Photo, CSV or TXT. You check it before it’s saved.
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
@@ -901,8 +913,25 @@ export function OverviewDashboard({
 
   if (loading && !data) {
     return (
-      <div className={`${cardClass} p-8 text-sm text-slate-500`}>
-        Loading your financial overview...
+      <div role="status" className="mx-auto max-w-[1500px] space-y-4">
+        <span className="sr-only">Loading your dashboard…</span>
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-14 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-7 w-64" />
+            <Skeleton className="h-3.5 w-40" />
+          </div>
+        </div>
+        <Skeleton className="h-20 w-full rounded-2xl" />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
+          <Skeleton className="h-60 rounded-2xl xl:col-span-5" />
+          <Skeleton className="h-60 rounded-2xl xl:col-span-3" />
+          <Skeleton className="h-60 rounded-2xl md:col-span-2 xl:col-span-4" />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-3">
+          <Skeleton className="h-96 rounded-2xl xl:col-span-2" />
+          <Skeleton className="h-96 rounded-2xl" />
+        </div>
       </div>
     );
   }
@@ -952,7 +981,7 @@ export function OverviewDashboard({
       ? `You're saving ${report.savingsRate.toFixed(1)}% of your income ${periodName(period)}. Keep it up.`
       : upcomingBill
         ? `${upcomingBill.name} is due on ${parseDate(upcomingBill.due_date).toLocaleDateString()}.`
-        : "Add a budget or savings goal to get a more personal financial snapshot.";
+        : "Add a budget or goal to get tips made for you.";
 
   const selectedRow = report.categoryRows.find(
     (row) => row.key === selectedCategory,
@@ -967,7 +996,7 @@ export function OverviewDashboard({
     setSelectedCategory((current) => (current === key ? null : key));
 
   return (
-    <div className="isolate mx-auto max-w-[1500px] space-y-4 text-slate-900">
+    <div className="stagger isolate mx-auto max-w-[1500px] space-y-4 text-slate-900">
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-700">
           <p>These numbers may be out of date. {error}</p>
@@ -981,13 +1010,16 @@ export function OverviewDashboard({
         </div>
       )}
       <header className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Welcome back, {user.name.split(" ")[0]}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {periodCaption} · {report.currencyLabel}
-          </p>
+        <div className="flex items-center gap-3">
+          <PandaFace className="panda-hello size-14 shrink-0" />
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {greeting(user.name.split(" ")[0])}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              {periodCaption} · {report.currencyLabel}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex rounded-xl border border-slate-200 bg-surface p-1 shadow-sm">
@@ -1037,9 +1069,9 @@ export function OverviewDashboard({
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
-              <h2 className="text-sm text-slate-500">Total balance</h2>
+              <h2 className="flex items-center gap-2 text-sm text-slate-500"><IconTile name="wallet" />Total balance</h2>
               <p className="mt-1 break-words text-3xl font-semibold tracking-tight">
-                {money(report.balance)}
+                <CountUp value={report.balance} format={money} />
               </p>
             </div>
             <Delta current={report.balance} previous={report.previousBalance} />
@@ -1065,21 +1097,22 @@ export function OverviewDashboard({
 
         <article className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-slate-900 xl:col-span-3">
           <div>
-            <h2 className="text-sm text-orange-800">
+            <h2 className="flex items-center gap-2 text-sm text-orange-800">
+              <IconTile name="savings" className="bg-white/70 text-orange-600" />
               {report.savings < 0 ? "Overspent" : "Savings"}
             </h2>
             <p className="mt-1 break-words text-2xl font-semibold tracking-tight">
-              {money(Math.abs(report.savings))}
+              <CountUp value={Math.abs(report.savings)} format={money} />
             </p>
           </div>
           <div>
             <p className="text-sm text-orange-800">Savings rate</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight">
-              {report.income > 0 ? `${report.savingsRate.toFixed(1)}%` : "—"}
+              {report.income > 0 ? <CountUp value={report.savingsRate} format={(rate) => `${rate.toFixed(1)}%`} /> : "—"}
             </p>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-orange-200">
               <div
-                className="h-full rounded-full bg-orange-500"
+                className="bar-grow h-full rounded-full bg-orange-500"
                 style={{
                   width: `${Math.max(0, Math.min(100, report.savingsRate))}%`,
                 }}
@@ -1090,15 +1123,12 @@ export function OverviewDashboard({
 
         <article className={`${cardClass} p-5 md:col-span-2 xl:col-span-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Income vs expenses</h2>
+            <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="trend" className="bg-emerald-50 text-emerald-600" />Income vs expenses</h2>
             <div className="flex gap-3">
               <LegendKey color={incomeColor} label="Income" />
               <LegendKey color={expenseColor} label="Expenses" />
             </div>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Running total {periodName(period)}
-          </p>
           <div className="mt-3">
             <TrendChart
               label={`Running total of income and expenses ${periodName(period)}`}
@@ -1127,7 +1157,7 @@ export function OverviewDashboard({
       <section className="grid gap-4 xl:grid-cols-12">
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-8`}>
           <div className="-mx-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 pb-4">
-            <h2 className="font-semibold">Spend {periodName(period)}</h2>
+            <h2 className="flex items-center gap-2 font-semibold"><IconTile name="wallet" className="bg-rose-50 text-rose-700" />Spend {periodName(period)}</h2>
             <div className="flex items-center gap-2">
               <div
                 role="group"
@@ -1169,7 +1199,7 @@ export function OverviewDashboard({
           </div>
           <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
             <p className="break-words text-3xl font-semibold tracking-tight">
-              {money(shownSlice?.value ?? report.expenses)}
+              <CountUp value={shownSlice?.value ?? report.expenses} format={money} duration={450} />
               {shownSlice && (
                 <span className="ml-2 text-sm font-normal tracking-normal text-slate-500">
                   {shownSlice.label}
@@ -1239,7 +1269,8 @@ export function OverviewDashboard({
 
         <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
           <article className={`${cardClass} p-5`}>
-            <h2 className="border-b border-slate-200 pb-3 text-sm font-semibold">
+            <h2 className="flex items-center gap-2 border-b border-slate-200 pb-3 text-sm font-semibold">
+              <IconTile name="swap" className="bg-sky-50 text-sky-600" />
               Money in and out
             </h2>
             <dl className="mt-3 grid grid-cols-2 gap-4">
@@ -1250,7 +1281,7 @@ export function OverviewDashboard({
                     title={money(report.income)}
                     className="block truncate text-2xl font-semibold tracking-tight"
                   >
-                    {tileMoney(report.income)}
+                    <CountUp value={report.income} format={tileMoney} />
                   </span>
                   <Delta current={report.income} previous={report.previousIncome} />
                 </dd>
@@ -1262,7 +1293,7 @@ export function OverviewDashboard({
                     title={money(report.expenses)}
                     className="block truncate text-2xl font-semibold tracking-tight"
                   >
-                    {tileMoney(report.expenses)}
+                    <CountUp value={report.expenses} format={tileMoney} />
                   </span>
                   <Delta
                     current={report.expenses}
@@ -1276,7 +1307,7 @@ export function OverviewDashboard({
 
           <article className={`${cardClass} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Spending pace</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="gauge" />Spending pace</h2>
               <div className="flex gap-3">
                 <LegendKey color={expenseColor} label="Now" />
                 <LegendKey color={previousColor} label="Previous" />
@@ -1312,10 +1343,8 @@ export function OverviewDashboard({
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold">Category distribution</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Select a category to highlight it across the charts
-              </p>
+              <h2 className="flex items-center gap-2 font-semibold"><IconTile name="pie" className="bg-rose-50 text-rose-700" />Category distribution</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Tap one to highlight it</p>
             </div>
             {focusedSlice && (
               <button
@@ -1381,10 +1410,8 @@ export function OverviewDashboard({
         </article>
 
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-7`}>
-          <h2 className="font-semibold">All categories</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Open a category to see what is inside
-          </p>
+          <h2 className="flex items-center gap-2 font-semibold"><IconTile name="list" className="bg-indigo-100 text-indigo-600" />All categories</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Tap to see details</p>
           {report.categoryRows.length ? (
             <ul key={categoryPage.page} className="-mr-2 mt-4 max-h-[460px] space-y-2 overflow-y-auto pr-2">
               {categoryPage.pageItems.map((row) => {
@@ -1502,8 +1529,7 @@ export function OverviewDashboard({
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="font-semibold text-slate-900">Recent transactions</h2>
-            <p className="mt-1 text-xs text-slate-500">Your latest account activity</p>
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="calendar" />Recent transactions</h2>
           </div>
         </div>
         {report.latestTransactions.length ? (
@@ -1553,8 +1579,7 @@ export function OverviewDashboard({
         <article className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-slate-900">Budget progress</h2>
-              <p className="mt-1 text-xs text-slate-500">Active plans</p>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="chart" className="bg-amber-50 text-amber-600" />Budget progress</h2>
             </div>
             <span className="text-xs text-orange-700">
               {report.activeBudgets.length} active
@@ -1577,7 +1602,7 @@ export function OverviewDashboard({
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-orange-500"
+                        className="bar-grow h-full rounded-full bg-orange-500"
                         style={{ width: `${percent}%` }}
                       />
                     </div>
@@ -1585,9 +1610,7 @@ export function OverviewDashboard({
                 );
               })
             ) : (
-              <p className="text-sm text-slate-500">
-                Create a budget to track spending progress here.
-              </p>
+              <PandaEmpty title="No budgets yet" className="py-2" />
             )}
           </div>
         </article>
@@ -1595,8 +1618,7 @@ export function OverviewDashboard({
         <article className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-slate-900">Savings goals</h2>
-              <p className="mt-1 text-xs text-slate-500">Your progress</p>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="target" className="bg-emerald-50 text-emerald-600" />Savings goals</h2>
             </div>
             <span className="text-xs text-emerald-700">
               {report.activeGoals.length} in progress
@@ -1623,7 +1645,7 @@ export function OverviewDashboard({
                     </div>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
                       <div
-                        className="h-full rounded-full bg-emerald-500"
+                        className="bar-grow h-full rounded-full bg-emerald-500"
                         style={{ width: `${percent}%` }}
                       />
                     </div>
@@ -1635,17 +1657,16 @@ export function OverviewDashboard({
                 );
               })
             ) : (
-              <p className="text-sm text-slate-500">
-                Set a savings goal to see your progress here.
-              </p>
+              <PandaEmpty title="No goals yet" className="py-2" />
             )}
           </div>
         </article>
 
-        <article className={`${cardClass} flex flex-col justify-between p-5`}>
+        <article className={`${cardClass} relative flex flex-col justify-between p-5`}>
+          <PandaFace className="panda-float absolute right-4 top-4 size-14" />
           <div>
             <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
-              Your snapshot
+              Panda’s tip
             </span>
             <h2 className="mt-4 text-lg font-semibold text-slate-900">
               {topBudget && Number(topBudget.total_amount) > 0
@@ -1682,8 +1703,7 @@ export function OverviewDashboard({
       </section>
 
       <p className="pb-2 text-xs text-slate-500">
-        Totals are shown in {report.currencyCode}. Foreign-currency values without
-        an available exchange rate are excluded from converted totals.
+        Totals in {report.currencyCode}. Amounts without an exchange rate are left out.
       </p>
     </div>
   );

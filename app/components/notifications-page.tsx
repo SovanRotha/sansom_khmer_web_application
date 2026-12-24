@@ -3,15 +3,32 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, notificationsApi, type Notification, type NotificationPreferences } from "@/lib/api";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
+import { Icon, IconTile, type IconName } from "./line-icons";
+import { SkeletonList } from "./motion";
+import { PandaEmpty } from "./panda";
 import { Pagination } from "./pagination";
 
 const preferenceFields = [
-  ["email_enabled", "Email notifications", "Receive notification updates by email."],
-  ["budget_alerts", "Budget alerts", "Get notified when a budget needs attention."],
-  ["savings_reminders", "Savings reminders", "Stay on track with your savings goals."],
-  ["monthly_summary", "Monthly summary", "Receive a monthly overview of your finances."],
-  ["activity_alerts", "Changes to your records", "Get a message when you add, change or remove an account, goal, bill, budget or other record."],
+  ["email_enabled", "Email notifications", "Updates by email.", "mail"],
+  ["budget_alerts", "Budget alerts", "When a budget runs low.", "chart"],
+  ["savings_reminders", "Savings reminders", "Keep your goals on track.", "target"],
+  ["monthly_summary", "Monthly summary", "Your month at a glance.", "pie"],
+  ["activity_alerts", "Changes to your records", "When something is added, changed or removed.", "edit"],
 ] as const;
+
+/** The icon that stands for each kind of notification. */
+function notificationIcon(type: string): IconName {
+  if (type === "security") return "shield";
+  if (type === "record_change") return "edit";
+  if (type.startsWith("savings")) return "target";
+  if (type === "bill_reminder") return "calendar";
+  if (type === "budget_alert") return "chart";
+  if (type === "monthly_summary") return "pie";
+  if (type === "ai_recommendation") return "trend";
+  if (type === "feedback") return "mail";
+  if (type.includes("transaction") || type === "payment") return "swap";
+  return "bell";
+}
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -199,25 +216,27 @@ export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange
           <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Notifications</h1>
           <p className="mt-1 text-sm text-slate-500">You have {unreadCount} unread {unreadCount === 1 ? "notification" : "notifications"}.</p>
         </div>
-        <button type="button" onClick={() => void markAllRead()} disabled={busy || unreadCount === 0} className="rounded-lg border border-orange-200 bg-surface px-4 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50">Mark all as read</button>
+        <button type="button" onClick={() => void markAllRead()} disabled={busy || unreadCount === 0} className="inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-surface px-4 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"><Icon name="checks" />Read all</button>
       </header>
 
       {error && <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
       <div className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
-        {loading && notifications.length === 0 ? <p className="p-8 text-center text-sm text-slate-500">Loading notifications…</p> : notifications.length === 0 ? <div className="p-10 text-center"><p className="font-semibold text-slate-800">You’re all caught up</p><p className="mt-1 text-sm text-slate-500">New updates will show up here.</p></div> : (
+        {loading && notifications.length === 0 ? <SkeletonList rows={4} label="Loading notifications" /> : notifications.length === 0 ? <PandaEmpty happy title="You’re all caught up" className="p-10">New updates will show up here.</PandaEmpty> : (
           <ul aria-busy={loading} className={`divide-y divide-slate-100 transition-opacity ${loading ? "opacity-50" : ""}`}>
             {notifications.map((item) => (
               <li key={item.id} className={`flex gap-4 p-5 ${item.read_at ? "" : "bg-orange-50/40"}`}>
-                <span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${item.read_at ? "bg-slate-200" : "bg-orange-500"}`} />
+                <span title={item.type.replaceAll("_", " ")} className="relative h-fit">
+                  <IconTile name={notificationIcon(item.type)} className={`size-10 ${item.read_at ? "bg-slate-100 text-slate-500" : "bg-orange-100 text-orange-600"}`} />
+                  {!item.read_at && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-orange-500 ring-2 ring-white" />}
+                </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h2 className="font-semibold text-slate-900">{item.title}</h2><time className="text-xs text-slate-400" dateTime={item.created_at}>{formatDate(item.created_at)}</time></div>
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">{item.message}</p>
-                  <p className="mt-2 text-xs capitalize text-slate-400">{item.type.replaceAll("_", " ")}</p>
                 </div>
                 <div className="flex shrink-0 items-start gap-2">
-                  {!item.read_at && <button type="button" onClick={() => void markRead(item)} disabled={busy} className="text-xs font-semibold text-orange-700 hover:text-orange-900 disabled:opacity-50">Mark read</button>}
-                  <button type="button" onClick={() => void remove(item)} disabled={busy} aria-label={`Delete ${item.title}`} className="rounded-md px-2 py-1 text-xs font-medium text-slate-400 hover:bg-red-50 hover:text-red-700 disabled:opacity-50">Delete</button>
+                  {!item.read_at && <button type="button" onClick={() => void markRead(item)} disabled={busy} aria-label={`Mark ${item.title} as read`} title="Mark as read" className="flex size-8 items-center justify-center rounded-md text-orange-700 hover:bg-orange-50 hover:text-orange-900 disabled:opacity-50"><Icon name="check" /></button>}
+                  <button type="button" onClick={() => void remove(item)} disabled={busy} aria-label={`Delete ${item.title}`} title="Delete" className="flex size-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"><Icon name="trash" /></button>
                 </div>
               </li>
             ))}
@@ -227,15 +246,15 @@ export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6">
-        <div className="mb-4"><h2 className="text-lg font-semibold text-slate-900">Notification preferences</h2><p className="mt-1 text-sm text-slate-500">Choose which updates you’d like to receive.</p></div>
-        {preferences ? <div className="divide-y divide-slate-100">{preferenceFields.map(([key, title, description]) => <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-4"><span><span className="block text-sm font-medium text-slate-800">{title}</span><span className="mt-1 block text-xs text-slate-500">{description}</span></span><input type="checkbox" checked={preferences[key]} onChange={(event) => void updatePreference(key, event.target.checked)} className="size-4 accent-orange-600" /></label>)}</div> : <p className="text-sm text-slate-500">Loading preferences…</p>}
+        <div className="mb-4"><h2 className="text-lg font-semibold text-slate-900">Notification preferences</h2></div>
+        {preferences ? <div className="divide-y divide-slate-100">{preferenceFields.map(([key, title, description, icon]) => <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-4"><IconTile name={icon} /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-800">{title}</span><span className="mt-1 block text-xs text-slate-500">{description}</span></span><input type="checkbox" checked={preferences[key]} onChange={(event) => void updatePreference(key, event.target.checked)} className="size-4 accent-orange-600" /></label>)}</div> : <p className="text-sm text-slate-500">Loading preferences…</p>}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Telegram alerts</h2>
-            <p className="mt-1 text-sm text-slate-500">{preferences?.telegram_linked ? "Connected. New Sansom alerts will be sent to your Telegram chat." : "Connect Telegram to receive your Sansom alerts in a private chat."}</p>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><IconTile name="send" className="bg-sky-50 text-sky-600" />Telegram alerts</h2>
+            <p className="mt-1 text-sm text-slate-500">{preferences?.telegram_linked ? "Connected. Alerts go to your chat." : "Get alerts in a private chat."}</p>
           </div>
           {preferences?.telegram_linked ? (
             <button type="button" onClick={() => void disconnectTelegram()} disabled={busy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Disconnect</button>

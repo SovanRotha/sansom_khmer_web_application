@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, authApi, type User } from "@/lib/api";
 import { useAppStatus } from "@/lib/app-status";
 import { BrandMark } from "./brand-mark";
+import { PandaPeek } from "./panda";
 import { PasswordInput } from "./password-input";
 
 type AuthPanelProps = {
@@ -33,6 +34,8 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // The panda covers its eyes while a hidden password is being typed.
+  const [shy, setShy] = useState(false);
 
   const { registration_enabled: canRegister } = useAppStatus();
   const registering = canRegister && mode === "register";
@@ -69,7 +72,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       setError(
         caughtError instanceof ApiError
           ? caughtError.message
-          : "Unable to reach the API. Make sure the backend server is running.",
+          : "Can’t reach Sansom right now. Please try again.",
       );
     } finally {
       setSubmitting(false);
@@ -77,7 +80,8 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 shadow-xl shadow-slate-200/50">
+    <section className="relative mx-auto mt-12 w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 shadow-xl shadow-slate-200/50">
+      <PandaPeek shy={shy} className="absolute -top-[82px] right-8 w-32" />
       {/* Large screens show the logo beside the card already. */}
       <div className="mb-5 flex items-center gap-3 lg:hidden">
         <BrandMark className="size-11" />
@@ -89,10 +93,10 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         <h2 className="text-2xl font-semibold leading-9 sm:text-3xl tracking-tight text-slate-950">
           {registering ? "Create your account" : "Welcome back"}
         </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-500 sm:min-h-12">
+        <p className="mt-2 text-sm leading-6 text-slate-500">
           {registering
-            ? "Start tracking your accounts, transactions, budgets, and goals in one place."
-            : "Sign in to manage your accounts, transactions, budgets, and goals."}
+            ? "Start saving in under a minute."
+            : "Good to see you again."}
         </p>
       </div>
 
@@ -121,7 +125,12 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         ))}
       </div>}
 
-      <form className="mt-6" onSubmit={handleSubmit}>
+      <form
+        className="mt-6"
+        onSubmit={handleSubmit}
+        onFocus={(event) => setShy(event.target instanceof HTMLInputElement && event.target.type === "password")}
+        onBlur={() => setShy(false)}
+      >
         <CollapsibleField open={registering}>
           <label className="block pb-4 text-base font-medium text-slate-700">
             Name

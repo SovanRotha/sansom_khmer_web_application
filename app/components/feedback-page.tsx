@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, feedbackApi, type FeedbackStatus, type FeedbackType, type UserFeedback } from "@/lib/api";
 import { useCachedState } from "@/lib/page-cache";
+import { SkeletonList } from "./motion";
+import { PandaEmpty, PandaFace } from "./panda";
 
 const TYPES: { value: FeedbackType; label: string; hint: string; icon: string }[] = [
   { value: "bug", label: "Bug", hint: "Something is broken or wrong", icon: "M8 8V6a4 4 0 0 1 8 0v2M6 10h12v5a6 6 0 0 1-12 0zM12 13v6M3 13h3m12 0h3M4 8l2.5 2M20 8l-2.5 2M4 20l2.5-2M20 20l-2.5-2" },
@@ -78,7 +80,7 @@ export function FeedbackPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Feedback</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Found a bug or have an idea? Tell the Sansom team. You’ll get a notification when we review it.
+          Found a bug or have an idea? Tell us.
         </p>
       </header>
 
@@ -151,7 +153,8 @@ export function FeedbackPage() {
 
           {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
           {sent && !error && (
-            <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <p role="status" className="mt-4 flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              <PandaFace happy className="size-10 shrink-0" />
               Thank you! Your feedback was sent to the Sansom team.
             </p>
           )}
@@ -170,12 +173,9 @@ export function FeedbackPage() {
             Your feedback
           </h2>
           {loading && items.length === 0 ? (
-            <p className="p-6 text-center text-sm text-slate-500">Loading…</p>
+            <SkeletonList rows={3} label="Loading your feedback" />
           ) : items.length === 0 ? (
-            <div className="p-8 text-center">
-              <p className="font-semibold text-slate-800">Nothing sent yet</p>
-              <p className="mt-1 text-sm text-slate-500">What you send will show here with its status.</p>
-            </div>
+            <PandaEmpty title="Nothing sent yet">What you send shows up here.</PandaEmpty>
           ) : (
             <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">
               {items.map((item) => (

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { aiApi, ApiError, type AiInsight } from "@/lib/api";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
+import { SkeletonList } from "./motion";
+import { PandaEmpty } from "./panda";
 
 type AiInsightsPageProps = { onOpenAssistant: () => void };
 
@@ -83,7 +85,7 @@ export function AiInsightsPage({ onOpenAssistant }: AiInsightsPageProps) {
       if (generated[0]) setSelectedId(generated[0].id);
       setDetailOpen(false);
       setPage(1);
-      setNotice("Your new recommendations are ready. A summary was sent to Notifications and to Telegram if your account is linked.");
+      setNotice("Your new tips are ready.");
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Unable to generate financial insights.");
     } finally { setGenerating(false); }
@@ -122,9 +124,8 @@ export function AiInsightsPage({ onOpenAssistant }: AiInsightsPageProps) {
     <section className="mx-auto max-w-[1400px] space-y-5 sm:space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Sansom intelligence</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Financial insights</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Personal observations and practical next steps based on your budgets, spending, bills, and savings activity.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Financial insights</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Simple next steps from your spending and savings.</p>
         </div>
         <div className="grid w-full gap-2 min-[360px]:grid-cols-2 sm:flex sm:w-auto">
           <button type="button" onClick={onOpenAssistant} className="rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-4">Ask the AI assistant</button>
@@ -142,7 +143,7 @@ export function AiInsightsPage({ onOpenAssistant }: AiInsightsPageProps) {
             <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate-500 ring-1 ring-slate-200">{insights.length}</span>
           </div>
           <div key={page} className="space-y-2 p-3 lg:max-h-[560px] lg:overflow-y-auto">
-            {loading ? <p className="px-3 py-5 text-sm text-slate-400">Loading your insights…</p> : insights.length ? pageItems.map((insight) => (
+            {loading ? <SkeletonList rows={3} label="Loading your insights" className="px-3 py-4" /> : insights.length ? pageItems.map((insight) => (
               <button key={insight.id} type="button" onClick={() => { setSelectedId(insight.id); showDetail(true); }} className={`w-full rounded-xl border border-slate-200 bg-surface p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${selectedId === insight.id ? "lg:border-orange-200 lg:shadow-sm lg:ring-2 lg:ring-orange-100" : "lg:border-transparent lg:bg-transparent lg:hover:border-slate-200 lg:hover:bg-surface"}`}>
                 <span className="flex items-start justify-between gap-2 lg:items-center">
                   <span className="line-clamp-2 min-w-0 text-sm font-semibold text-slate-900">{insight.title}</span>
@@ -154,7 +155,7 @@ export function AiInsightsPage({ onOpenAssistant }: AiInsightsPageProps) {
                 </span>
                 <span className="mt-2 line-clamp-2 block text-xs leading-5 text-slate-500">{insightParts(insight.content).observation}</span>
               </button>
-            )) : <div className="px-5 py-8 text-center"><p className="text-sm font-medium text-slate-700">No insights yet</p><p className="mt-1 text-xs leading-5 text-slate-500">Generate a review to get advice based on your latest finance activity.</p></div>}
+            )) : <PandaEmpty title="No insights yet" className="px-5 py-8">Generate one to get started.</PandaEmpty>}
           </div>
           <Pagination page={page} total={insights.length} label="recommendations" onChange={setPage} />
         </aside>
@@ -192,7 +193,7 @@ export function AiInsightsPage({ onOpenAssistant }: AiInsightsPageProps) {
           </article> : <div className="flex min-h-[320px] lg:min-h-[480px] flex-col items-center justify-center text-center">
             <span className="flex size-16 items-center justify-center rounded-2xl bg-orange-100 text-3xl text-orange-600">✦</span>
             <h2 className="mt-5 text-lg font-semibold text-slate-900">Your next clear step starts here</h2>
-            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Generate an analysis to receive tailored observations and practical suggestions from your finance activity.</p>
+            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Generate a review for tips made for you.</p>
             <button type="button" onClick={() => void generate()} disabled={generating || loading} className="mt-5 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50">{generating ? "Analyzing…" : "Generate my first insights"}</button>
           </div>}
         </div>

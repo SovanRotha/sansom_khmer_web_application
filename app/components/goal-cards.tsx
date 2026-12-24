@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Goal } from "@/lib/api";
 import { localDateKey, parseRecordDate } from "@/lib/dates";
+import { PandaEmpty } from "./panda";
 import { goalMoney, SavingPlanDialog } from "./saving-plan";
 
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
@@ -50,7 +51,7 @@ function GoalCard({ goal, onPlan, onEdit, onDelete }: { goal: Goal; onPlan: () =
           <span className="text-sm text-slate-500">of {goalMoney(target, goal.currency)}</span>
         </p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label={`${goal.name} saved`}>
-          <div className="h-full rounded-full" style={{ width: `${progress}%`, backgroundColor: color }} />
+          <div className="bar-grow h-full rounded-full" style={{ width: `${progress}%`, backgroundColor: color }} />
         </div>
         <p className="mt-2 flex justify-between gap-2 text-xs text-slate-500">
           <span>{timeLeft(goal)}</span>
@@ -90,9 +91,9 @@ export function GoalCards({
   return (
     <>
       {goals.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-          No goals yet. Add one, then make a saving plan to reach it.
-        </p>
+        <PandaEmpty title="No goals yet" className="rounded-2xl border border-dashed border-slate-300 p-8">
+          Add one, then make a plan to reach it.
+        </PandaEmpty>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
           {goals.map((goal) => (

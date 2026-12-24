@@ -18,6 +18,7 @@ import { QuickAdd, type TransactionType } from "./quick-add";
 import { ImportDialog, isImportFile } from "./import-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { UserAvatar } from "./user-avatar";
+import { ConfettiBurst, PandaFace, PandaPeek } from "./panda";
 import { BrandMark } from "./brand-mark";
 import { MobileNavigation } from "./mobile-navigation";
 import { ResourceNavigation, type ResourceOption } from "./resource-navigation";
@@ -95,9 +96,9 @@ function ResourceWorkspace({
         <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
           {pageLabel}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Related finance records, organized together.
-        </p>
+        {activeResource.description && (
+          <p className="mt-1 text-sm text-slate-500">{activeResource.description}</p>
+        )}
       </header>
 
       {resources.length > 1 && (
@@ -133,9 +134,6 @@ function ResourceWorkspace({
         aria-labelledby={activeTabId}
         className="space-y-4"
       >
-        {activeResource.description && (
-          <p className="text-sm text-slate-600">{activeResource.description}</p>
-        )}
         <ResourceTable
           key={`${activeResource.label}-${refreshKey}`}
           title={activeResource.label}
@@ -188,7 +186,7 @@ export function AuthenticatedDashboard({
   const [unreadCount, setUnreadCount] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddStart, setQuickAddStart] = useState<{ type: TransactionType; accountId: number }>();
-  const [toast, setToast] = useState<{ text: string; transactionId?: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; transactionId?: number; celebrate?: boolean } | null>(null);
   // The upload dialog is open when this holds a value; the file is what was dropped or pasted, if anything.
   const [upload, setUpload] = useState<{ file: File | null } | null>(null);
   const [fileOverPage, setFileOverPage] = useState(false);
@@ -450,6 +448,8 @@ export function AuthenticatedDashboard({
                   {logoutError}
                 </p>
               )}
+              <div className="relative">
+              {!sidebarCollapsed && <PandaPeek className="pointer-events-none absolute -top-[41px] right-5 z-10 w-16" />}
               <button
                 type="button"
                 onClick={() => setAccountOpen(true)}
@@ -483,6 +483,7 @@ export function AuthenticatedDashboard({
                   <path d="M5.5 20c.4-3.5 2.8-5.5 6.5-5.5s6.1 2 6.5 5.5" />
                 </svg>
               </button>
+              </div>
               <button
                 type="button"
                 onClick={() => void logout()}
@@ -605,6 +606,7 @@ export function AuthenticatedDashboard({
                 </p>
               )}
 
+              <div key={activePage.pageLabel} className="page-enter">
               {activePage.aiPage ? (
                 <AiWorkspace onOpenInsights={() => setActivePageLabel("AI Insights")} />
               ) : activePage.aiInsightsPage ? (
@@ -637,6 +639,7 @@ export function AuthenticatedDashboard({
                   }}
                 />
               ) : null}
+              </div>
             </div>
           </section>
         </div>
@@ -652,7 +655,7 @@ export function AuthenticatedDashboard({
             // The newest are listed first.
             forgetListPage("rows:Transactions");
             setDataVersion((version) => version + 1);
-            setToast({ text: `Added ${summary}`, transactionId: transaction.id });
+            setToast({ text: `Added ${summary}`, transactionId: transaction.id, celebrate: true });
           }}
           onOpenAccounts={() => {
             setQuickAddOpen(false);
@@ -668,7 +671,7 @@ export function AuthenticatedDashboard({
             setUpload(null);
             forgetListPage("rows:Transactions");
             setDataVersion((version) => version + 1);
-            setToast({ text: `Added ${count} transaction${count === 1 ? "" : "s"} from your upload` });
+            setToast({ text: `Added ${count} transaction${count === 1 ? "" : "s"} from your upload`, celebrate: true });
           }}
         />
       )}
@@ -682,7 +685,13 @@ export function AuthenticatedDashboard({
       )}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center lg:bottom-8">
         {toast && !quickAddOpen && (
-          <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-xl bg-slate-900 py-2.5 pl-4 pr-2.5 text-sm font-medium text-surface shadow-xl shadow-black/25">
+          <div className={`toast-in pointer-events-auto relative flex max-w-full items-center gap-3 rounded-xl bg-slate-900 py-2.5 pr-2.5 text-sm font-medium text-surface shadow-xl shadow-black/25 ${toast.celebrate ? "pl-2.5" : "pl-4"}`}>
+            {toast.celebrate && (
+              <>
+                <ConfettiBurst key={toast.text + (toast.transactionId ?? "")} />
+                <PandaFace happy className="size-8 shrink-0" />
+              </>
+            )}
             <span className="min-w-0 truncate">{toast.text}</span>
             {toast.transactionId !== undefined && (
               <button

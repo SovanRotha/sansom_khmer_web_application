@@ -306,7 +306,7 @@ export function AccountPanel({
         <div className="mb-6 mt-9 border-t border-slate-100 pt-7">
           <h3 className="font-semibold text-slate-950">Preferences</h3>
           <p className="mt-1 text-sm text-slate-500">
-            Set the defaults used throughout your finance workspace.
+            Your default settings.
           </p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
