@@ -1,5 +1,6 @@
 import type { FinancialAccount, Transaction } from "./api";
 import { formatRecordDate, parseRecordDate } from "./dates";
+import { translateNow, type Translate } from "./language";
 
 /** Written as 93,000 KHR: no needless decimals, and the code because ៛ is too small to read. */
 const WHOLE_CURRENCIES = ["KHR", "VND"];
@@ -31,14 +32,14 @@ export function formatAccountMoney(amount: number, account: FinancialAccount): s
 }
 
 /** What to know before choosing an account: what is in it, or that it is locked. */
-export function describeAccount(account: FinancialAccount): string {
+export function describeAccount(account: FinancialAccount, t: Translate = translateNow): string {
   if (account.is_locked && account.matures_on) {
-    return `locked until ${formatRecordDate(account.matures_on)}`;
+    return t("locked until {date}", { date: formatRecordDate(account.matures_on) });
   }
-  if (account.current_balance === undefined) return "balance not loaded";
+  if (account.current_balance === undefined) return t("balance not loaded");
   return account.current_balance === null
-    ? "balance needs an exchange rate"
-    : `${formatAccountMoney(account.current_balance, account)} available`;
+    ? t("balance needs an exchange rate")
+    : t("{amount} available", { amount: formatAccountMoney(account.current_balance, account) });
 }
 
 export type AccountMovement = { transaction: Transaction; amount: number; date: Date };

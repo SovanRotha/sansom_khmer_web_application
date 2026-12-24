@@ -44,6 +44,8 @@ import { Pagination, usePagination } from "./pagination";
 import { IconTile } from "./line-icons";
 import { CountUp, Skeleton } from "./motion";
 import { PandaEmpty, PandaFace } from "./panda";
+import { useT } from "@/lib/i18n";
+import { formatDate, translateNow as tNow } from "@/lib/language";
 
 type Period = "week" | "month" | "year";
 type SpendingView = "chart" | "calendar" | "table";
@@ -64,9 +66,9 @@ type OverviewData = {
 /** A hello that fits the time of day. */
 function greeting(name: string): string {
   const hour = new Date().getHours();
-  if (hour < 12) return `Good morning, ${name} ☀️`;
-  if (hour < 18) return `Good afternoon, ${name} 🌤️`;
-  return `Good evening, ${name} 🌙`;
+  if (hour < 12) return tNow("Good morning, {name} ☀️", { name });
+  if (hour < 18) return tNow("Good afternoon, {name} 🌤️", { name });
+  return tNow("Good evening, {name} 🌙", { name });
 }
 
 function getRange(period: Period, now: Date): DateRange {
@@ -210,17 +212,17 @@ const spendingViews: { id: SpendingView; label: string; icon: string }[] = [
 ];
 
 function periodName(period: Period): string {
-  return period === "week" ? "this week" : period === "month" ? "this month" : "this year";
+  return tNow(period === "week" ? "this week" : period === "month" ? "this month" : "this year");
 }
 
 function changeLabel(current: number, previous: number): string {
   if (previous === 0) {
-    return current === 0 ? "No change from prior period" : "New this period";
+    return tNow(current === 0 ? "No change from prior period" : "New this period");
   }
 
   const percentage = ((current - previous) / Math.abs(previous)) * 100;
   const sign = percentage > 0 ? "+" : "";
-  return `${sign}${percentage.toFixed(1)}% vs previous period`;
+  return tNow("{change}% vs previous period", { change: `${sign}${percentage.toFixed(1)}` });
 }
 
 function downloadSummary(summary: Record<string, string>) {
@@ -297,7 +299,7 @@ function addDays(date: Date, days: number): Date {
 }
 
 function shortDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatDate(date, { month: "short", day: "numeric" });
 }
 
 function runningTotal(values: number[], start = 0): number[] {
@@ -318,8 +320,8 @@ function bucketSlots(
     return Array.from({ length: 12 }, (_, month) => {
       const date = new Date(range.start.getFullYear(), month, 1);
       return {
-        label: date.toLocaleDateString(undefined, { month: "short" }),
-        fullLabel: date.toLocaleDateString(undefined, {
+        label: formatDate(date, { month: "short" }),
+        fullLabel: formatDate(date, {
           month: "long",
           year: "numeric",
         }),
@@ -340,9 +342,9 @@ function bucketSlots(
     return {
       label:
         period === "week"
-          ? date.toLocaleDateString(undefined, { weekday: "short" })
+          ? formatDate(date, { weekday: "short" })
           : String(date.getDate()),
-      fullLabel: date.toLocaleDateString(undefined, {
+      fullLabel: formatDate(date, {
         weekday: "short",
         month: "short",
         day: "numeric",
@@ -368,6 +370,7 @@ const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-surface shadow
 
 /** A quick way in to uploading: click to pick a file, drop one here, or paste a screenshot. */
 function UploadCard({ onUpload }: { onUpload: (file?: File) => void }) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -390,9 +393,9 @@ function UploadCard({ onUpload }: { onUpload: (file?: File) => void }) {
         </svg>
       </span>
       <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-semibold text-slate-900">Upload a receipt or bank statement</h2>
+        <h2 className="text-sm font-semibold text-slate-900">{t("Upload a receipt or bank statement")}</h2>
         <p className="mt-0.5 text-sm text-slate-500">
-          Photo, CSV or TXT. You check it before it’s saved.
+          {t("Photo, CSV or TXT. You check it before it’s saved.")}
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
@@ -401,7 +404,7 @@ function UploadCard({ onUpload }: { onUpload: (file?: File) => void }) {
           onClick={() => input.current?.click()}
           className="flex-1 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 sm:flex-none"
         >
-          Choose file
+          {t("Choose file")}
         </button>
         <input
           ref={input}
@@ -468,6 +471,7 @@ export function OverviewDashboard({
   /** Given when uploads are turned on. */
   onUpload?: (file?: File) => void;
 }) {
+  const t = useT();
   const [period, setPeriod] = useCachedState<Period>("overview:period", "month");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [spendingView, setSpendingView] = useCachedState<SpendingView>("overview:view", "calendar");
@@ -525,6 +529,12 @@ export function OverviewDashboard({
     if (!data) {
       return null;
     }
+    // Shared categories come with English names; a person's own keep the name they gave them.
+    function categoryName(category: { name: string; is_system?: boolean }): string;
+    function categoryName(category?: { name: string; is_system?: boolean }): string | undefined;
+    function categoryName(category?: { name: string; is_system?: boolean }) {
+      return category && (category.is_system ? t(category.name) : category.name);
+    }
 
     const now = new Date();
     const range = getRange(period, now);
@@ -549,8 +559,8 @@ export function OverviewDashboard({
     const currencyLabel = hasValidCurrencyCode
       ? currencyCode.toUpperCase()
       : targetCurrency
-        ? targetCurrency.name || "Unknown currency"
-        : "Unknown currency";
+        ? targetCurrency.name || t("Unknown currency")
+        : t("Unknown currency");
 
     const amountInTarget = (
       amount: number,
@@ -667,7 +677,7 @@ export function OverviewDashboard({
     const balance = balanceTrend[balanceTrend.length - 1];
     // Running totals include the opening value, so even day one draws a line.
     const trendLabels = [
-      "Start",
+      t("Start"),
       ...dailyIncome.map((_, day) => shortDate(addDays(range.start, day))),
     ];
 
@@ -686,8 +696,8 @@ export function OverviewDashboard({
         category = parent;
       }
       return category
-        ? { key: String(category.id), name: category.name }
-        : { key: "uncategorized", name: "Uncategorized" };
+        ? { key: String(category.id), name: categoryName(category) }
+        : { key: "uncategorized", name: t("Uncategorized") };
     };
 
     // Colours come from all-time spending, so a category keeps its colour when
@@ -733,8 +743,8 @@ export function OverviewDashboard({
           transaction.category_id !== null &&
           String(transaction.category_id) !== root.key;
         const name = isChild
-          ? (categoryById.get(transaction.category_id ?? 0)?.name ?? "General")
-          : "General";
+          ? (categoryName(categoryById.get(transaction.category_id ?? 0)) ?? t("General"))
+          : t("General");
         const subcategory = row.subcategories.find(
           (item) => item.name === name,
         );
@@ -759,7 +769,7 @@ export function OverviewDashboard({
         ? [
             {
               key,
-              label: key === OTHER_SLICE ? "All other" : rows[0].name,
+              label: key === OTHER_SLICE ? t("All other") : rows[0].name,
               color: rows[0].color,
               value: sum(rows.map((row) => row.amount)),
               count: sum(rows.map((row) => row.count)),
@@ -893,7 +903,7 @@ export function OverviewDashboard({
       upcomingBills,
       latestTransactions,
     };
-  }, [data, period, user.settings?.default_currency_id]);
+  }, [data, period, user.settings?.default_currency_id, t]);
 
   const categoryPage = usePagination(report?.categoryRows ?? [], "overview:categories");
 
@@ -915,7 +925,7 @@ export function OverviewDashboard({
   if (loading && !data) {
     return (
       <div role="status" className="mx-auto max-w-[1500px] space-y-4">
-        <span className="sr-only">Loading your dashboard…</span>
+        <span className="sr-only">{t("Loading your dashboard…")}</span>
         <div className="flex items-center gap-3">
           <Skeleton className="size-14 rounded-full" />
           <div className="space-y-2">
@@ -943,13 +953,13 @@ export function OverviewDashboard({
         role="alert"
         className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700"
       >
-        <p>{error ?? "No report data is available."}</p>
+        <p>{t(error ?? "No report data is available.")}</p>
         <button
           type="button"
           onClick={() => void loadOverview()}
           className="mt-4 rounded-lg border border-rose-200 px-3 py-2 font-semibold hover:bg-rose-100"
         >
-          Try again
+          {t("Try again")}
         </button>
       </div>
     );
@@ -967,22 +977,22 @@ export function OverviewDashboard({
       : Math.round(value).toLocaleString();
   const percentOfExpenses = (value: number) =>
     `${report.expenses > 0 ? ((value / report.expenses) * 100).toFixed(1) : "0.0"}%`;
-  const periodCaption = `${report.range.start.toLocaleDateString()} - ${report.range.end.toLocaleDateString()}`;
+  const periodCaption = `${formatDate(report.range.start)} - ${formatDate(report.range.end)}`;
   const bucketUnit = period === "year" ? "month" : "day";
   const topBudget = report.activeBudgets[0];
   const topGoal = report.activeGoals[0];
   const upcomingBill = report.upcomingBills[0];
   const insight = topBudget
-    ? `${topBudget.name} is ${Math.round(
-        topBudget.budgetTotal > 0
-          ? (topBudget.budgetUsed / topBudget.budgetTotal) * 100
-          : 0,
-      )}% used. Keep an eye on spending for ${periodName(period)}.`
+    ? t("{name} is {percent}% used. Keep an eye on spending for {period}.", {
+        name: topBudget.name,
+        percent: Math.round(topBudget.budgetTotal > 0 ? (topBudget.budgetUsed / topBudget.budgetTotal) * 100 : 0),
+        period: periodName(period),
+      })
     : report.savingsRate >= 20
-      ? `You're saving ${report.savingsRate.toFixed(1)}% of your income ${periodName(period)}. Keep it up.`
+      ? t("You're saving {percent}% of your income {period}. Keep it up.", { percent: report.savingsRate.toFixed(1), period: periodName(period) })
       : upcomingBill
-        ? `${upcomingBill.name} is due on ${parseDate(upcomingBill.due_date).toLocaleDateString()}.`
-        : "Add a budget or goal to get tips made for you.";
+        ? t("{name} is due on {date}.", { name: upcomingBill.name, date: formatDate(parseDate(upcomingBill.due_date)) })
+        : t("Add a budget or goal to get tips made for you.");
 
   const selectedRow = report.categoryRows.find(
     (row) => row.key === selectedCategory,
@@ -1000,13 +1010,13 @@ export function OverviewDashboard({
     <div className="stagger isolate mx-auto max-w-[1500px] space-y-4 text-slate-900">
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-700">
-          <p>These numbers may be out of date. {error}</p>
+          <p>{t("These numbers may be out of date.")} {t(error)}</p>
           <button
             type="button"
             onClick={() => void loadOverview()}
             className="rounded-lg border border-rose-200 px-3 py-1.5 font-semibold hover:bg-rose-100"
           >
-            Try again
+            {t("Try again")}
           </button>
         </div>
       )}
@@ -1037,10 +1047,10 @@ export function OverviewDashboard({
                 }`}
               >
                 {value === "week"
-                  ? "Weekly"
+                  ? t("Weekly")
                   : value === "month"
-                    ? "Monthly"
-                    : "Yearly"}
+                    ? t("Monthly")
+                    : t("Yearly")}
               </button>
             ))}
           </div>
@@ -1049,7 +1059,7 @@ export function OverviewDashboard({
             onClick={exportReport}
             className="rounded-xl border border-slate-200 bg-surface px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
           >
-            Export summary
+            {t("Export summary")}
           </button>
         </div>
       </header>
@@ -1059,8 +1069,7 @@ export function OverviewDashboard({
           role="status"
           className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
-          Currency code “{report.currencyCode}” is invalid. Update it to a
-          three-letter code in Currencies &amp; rates for correct formatting.
+          {t("Currency code “{code}” is invalid. Update it to a three-letter code in Currencies & rates for correct formatting.", { code: report.currencyCode })}
         </p>
       )}
 
@@ -1070,7 +1079,7 @@ export function OverviewDashboard({
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
-              <h2 className="flex items-center gap-2 text-sm text-slate-500"><IconTile name="wallet" />Total balance</h2>
+              <h2 className="flex items-center gap-2 text-sm text-slate-500"><IconTile name="wallet" />{t("Total balance")}</h2>
               <p className="mt-1 break-words text-3xl font-semibold tracking-tight">
                 <CountUp value={report.balance} format={money} />
               </p>
@@ -1080,13 +1089,13 @@ export function OverviewDashboard({
           <div className="mt-auto pt-3">
             <TrendChart
               sparkline
-              label={`Total balance ${periodName(period)}`}
+              label={t("Total balance {period}", { period: periodName(period) })}
               labels={report.trendLabels}
               height={96}
               formatValue={money}
               series={[
                 {
-                  label: "Balance",
+                  label: t("Balance"),
                   color: balanceColor,
                   values: report.balanceTrend,
                   area: true,
@@ -1100,14 +1109,14 @@ export function OverviewDashboard({
           <div>
             <h2 className="flex items-center gap-2 text-sm text-orange-800">
               <IconTile name="savings" className="bg-white/70 text-orange-600" />
-              {report.savings < 0 ? "Overspent" : "Savings"}
+              {report.savings < 0 ? t("Overspent") : t("Savings")}
             </h2>
             <p className="mt-1 break-words text-2xl font-semibold tracking-tight">
               <CountUp value={Math.abs(report.savings)} format={money} />
             </p>
           </div>
           <div>
-            <p className="text-sm text-orange-800">Savings rate</p>
+            <p className="text-sm text-orange-800">{t("Savings rate")}</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight">
               {report.income > 0 ? <CountUp value={report.savingsRate} format={(rate) => `${rate.toFixed(1)}%`} /> : "—"}
             </p>
@@ -1124,27 +1133,27 @@ export function OverviewDashboard({
 
         <article className={`${cardClass} p-5 md:col-span-2 xl:col-span-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="trend" className="bg-emerald-50 text-emerald-600" />Income vs expenses</h2>
+            <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="trend" className="bg-emerald-50 text-emerald-600" />{t("Income vs expenses")}</h2>
             <div className="flex gap-3">
-              <LegendKey color={incomeColor} label="Income" />
-              <LegendKey color={expenseColor} label="Expenses" />
+              <LegendKey color={incomeColor} label={t("Income")} />
+              <LegendKey color={expenseColor} label={t("Expenses")} />
             </div>
           </div>
           <div className="mt-3">
             <TrendChart
-              label={`Running total of income and expenses ${periodName(period)}`}
+              label={t("Running total of income and expenses {period}", { period: periodName(period) })}
               labels={report.trendLabels}
               height={150}
               formatValue={money}
               series={[
                 {
-                  label: "Income",
+                  label: t("Income"),
                   color: incomeColor,
                   values: report.incomeTrend,
                   area: true,
                 },
                 {
-                  label: "Expenses",
+                  label: t("Expenses"),
                   color: expenseColor,
                   values: report.expenseTrend,
                   area: true,
@@ -1158,11 +1167,11 @@ export function OverviewDashboard({
       <section className="grid gap-4 xl:grid-cols-12">
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-8`}>
           <div className="-mx-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 pb-4">
-            <h2 className="flex items-center gap-2 font-semibold"><IconTile name="wallet" className="bg-rose-50 text-rose-700" />Spend {periodName(period)}</h2>
+            <h2 className="flex items-center gap-2 font-semibold"><IconTile name="wallet" className="bg-rose-50 text-rose-700" />{t("Spend {period}", { period: periodName(period) })}</h2>
             <div className="flex items-center gap-2">
               <div
                 role="group"
-                aria-label="Spending view"
+                aria-label={t("Spending view")}
                 className="flex overflow-hidden rounded-lg border border-slate-200"
               >
                 {spendingViews.map((view) => (
@@ -1171,8 +1180,8 @@ export function OverviewDashboard({
                     type="button"
                     onClick={() => setSpendingView(view.id)}
                     aria-pressed={spendingView === view.id}
-                    aria-label={view.label}
-                    title={view.label}
+                    aria-label={t(view.label)}
+                    title={t(view.label)}
                     className={`flex h-9 w-10 items-center justify-center border-l border-slate-200 transition first:border-l-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 ${
                       spendingView === view.id
                         ? "bg-orange-50 text-orange-700"
@@ -1188,8 +1197,8 @@ export function OverviewDashboard({
               <button
                 type="button"
                 onClick={onViewInsights}
-                aria-label="Open AI Insights"
-                title="Open AI Insights"
+                aria-label={t("Open AI Insights")}
+                title={t("Open AI Insights")}
                 className="flex h-9 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-orange-50 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
               >
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[18px]">
@@ -1209,21 +1218,21 @@ export function OverviewDashboard({
             </p>
             {spendingView === "chart" && (
               <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
-                Bars are coloured by category
-                <LegendKey color={averageColor} label={`Average per ${bucketUnit}`} />
+                {t("Bars are coloured by category")}
+                <LegendKey color={averageColor} label={t(`Average per ${bucketUnit}`)} />
               </p>
             )}
           </div>
           <div className="mt-4 flex flex-1 flex-col">
             {spendingView === "table" ? (
-              <div className="h-[300px] overflow-auto" tabIndex={0} role="region" aria-label="Spending table">
+              <div className="h-[300px] overflow-auto" tabIndex={0} role="region" aria-label={t("Spending table")}>
                 <table className="w-full text-left text-xs tabular-nums">
                   <thead className="sticky top-0 bg-surface text-slate-500">
                     <tr>
                       <th scope="col" className="py-2 font-medium capitalize">{bucketUnit}</th>
-                      <th scope="col" className="py-2 text-right font-medium">Income</th>
-                      <th scope="col" className="py-2 text-right font-medium">Expenses</th>
-                      <th scope="col" className="py-2 text-right font-medium">Average so far</th>
+                      <th scope="col" className="py-2 text-right font-medium">{t("Income")}</th>
+                      <th scope="col" className="py-2 text-right font-medium">{t("Expenses")}</th>
+                      <th scope="col" className="py-2 text-right font-medium">{t("Average so far")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1241,7 +1250,7 @@ export function OverviewDashboard({
             ) : spendingView === "calendar" ? (
               <SpendingCalendar
                 key={period}
-                label={`Spending by ${bucketUnit} ${periodName(period)}`}
+                label={t(`Spending by ${bucketUnit} {period}`, { period: periodName(period) })}
                 buckets={report.buckets}
                 columns={period === "year" ? 4 : 7}
                 focusedKey={shownSlice?.key ?? null}
@@ -1253,16 +1262,16 @@ export function OverviewDashboard({
             ) : report.expenses > 0 ? (
               <SpendingChart
                 key={period}
-                label={`Spending by ${bucketUnit} ${periodName(period)}`}
+                label={t(`Spending by ${bucketUnit} {period}`, { period: periodName(period) })}
                 buckets={report.buckets}
-                averageLabel={`Average per ${bucketUnit}`}
+                averageLabel={t(`Average per ${bucketUnit}`)}
                 focusedKey={focusedSlice}
                 formatValue={money}
                 height={300}
               />
             ) : (
               <p className="flex h-[300px] items-center justify-center text-sm text-slate-500">
-                No expenses recorded {periodName(period)}.
+                {t("No expenses recorded {period}.", { period: periodName(period) })}
               </p>
             )}
           </div>
@@ -1272,11 +1281,11 @@ export function OverviewDashboard({
           <article className={`${cardClass} p-5`}>
             <h2 className="flex items-center gap-2 border-b border-slate-200 pb-3 text-sm font-semibold">
               <IconTile name="swap" className="bg-sky-50 text-sky-600" />
-              Money in and out
+              {t("Money in and out")}
             </h2>
             <dl className="mt-3 grid grid-cols-2 gap-4">
               <div className="min-w-0">
-                <dt className="text-xs text-slate-500">Income</dt>
+                <dt className="text-xs text-slate-500">{t("Income")}</dt>
                 <dd>
                   <span
                     title={money(report.income)}
@@ -1288,7 +1297,7 @@ export function OverviewDashboard({
                 </dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-xs text-slate-500">Expenses</dt>
+                <dt className="text-xs text-slate-500">{t("Expenses")}</dt>
                 <dd>
                   <span
                     title={money(report.expenses)}
@@ -1308,27 +1317,27 @@ export function OverviewDashboard({
 
           <article className={`${cardClass} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="gauge" />Spending pace</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="gauge" />{t("Spending pace")}</h2>
               <div className="flex gap-3">
-                <LegendKey color={expenseColor} label="Now" />
-                <LegendKey color={previousColor} label="Previous" />
+                <LegendKey color={expenseColor} label={t("Now")} />
+                <LegendKey color={previousColor} label={t("Previous")} />
               </div>
             </div>
             <div className="mt-3">
               <TrendChart
-                label={`Spending pace ${periodName(period)} compared with the previous period`}
+                label={t("Spending pace {period} compared with the previous period", { period: periodName(period) })}
                 labels={report.trendLabels}
                 height={156}
                 formatValue={money}
                 series={[
                   {
-                    label: "Previous period",
+                    label: t("Previous period"),
                     color: previousColor,
                     values: report.previousExpenseTrend,
                     muted: true,
                   },
                   {
-                    label: "This period",
+                    label: t("This period"),
                     color: expenseColor,
                     values: report.expenseTrend,
                     area: true,
@@ -1344,8 +1353,8 @@ export function OverviewDashboard({
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 font-semibold"><IconTile name="pie" className="bg-rose-50 text-rose-700" />Category distribution</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Tap one to highlight it</p>
+              <h2 className="flex items-center gap-2 font-semibold"><IconTile name="pie" className="bg-rose-50 text-rose-700" />{t("Category distribution")}</h2>
+              <p className="mt-0.5 text-xs text-slate-500">{t("Tap one to highlight it")}</p>
             </div>
             {focusedSlice && (
               <button
@@ -1353,7 +1362,7 @@ export function OverviewDashboard({
                 onClick={() => setSelectedCategory(null)}
                 className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
               >
-                Show all
+                {t("Show all")}
               </button>
             )}
           </div>
@@ -1368,15 +1377,15 @@ export function OverviewDashboard({
                 return (
                   <>
                     <span className="max-w-full truncate text-xs text-slate-500">
-                      {slice?.label ?? "Total spent"}
+                      {slice?.label ?? t("Total spent")}
                     </span>
                     <span className="mt-1 max-w-full break-words text-lg font-semibold leading-tight tracking-tight">
                       {money(slice?.value ?? report.expenses)}
                     </span>
                     <span className="mt-1 text-xs text-slate-500">
                       {slice
-                        ? `${percentOfExpenses(slice.value)} · ${slice.count} txn${slice.count === 1 ? "" : "s"}`
-                        : `${report.categoryRows.length} categor${report.categoryRows.length === 1 ? "y" : "ies"}`}
+                        ? `${percentOfExpenses(slice.value)} · ${t(slice.count === 1 ? "{count} txn" : "{count} txns", { count: slice.count })}`
+                        : t(report.categoryRows.length === 1 ? "{count} category" : "{count} categories", { count: report.categoryRows.length })}
                     </span>
                   </>
                 );
@@ -1411,8 +1420,8 @@ export function OverviewDashboard({
         </article>
 
         <article className={`${cardClass} flex flex-col p-5 xl:col-span-7`}>
-          <h2 className="flex items-center gap-2 font-semibold"><IconTile name="list" className="bg-indigo-100 text-indigo-600" />All categories</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Tap to see details</p>
+          <h2 className="flex items-center gap-2 font-semibold"><IconTile name="list" className="bg-indigo-100 text-indigo-600" />{t("All categories")}</h2>
+          <p className="mt-0.5 text-xs text-slate-500">{t("Tap to see details")}</p>
           {report.categoryRows.length ? (
             <ul key={categoryPage.page} className="-mr-2 mt-4 max-h-[460px] space-y-2 overflow-y-auto pr-2">
               {categoryPage.pageItems.map((row) => {
@@ -1436,7 +1445,7 @@ export function OverviewDashboard({
                         <span className="min-w-0 flex-1 truncate font-medium">
                           {row.name}
                           <span className="ml-2 text-xs font-normal text-slate-500">
-                            {row.count} txn{row.count === 1 ? "" : "s"}
+                            {t(row.count === 1 ? "{count} txn" : "{count} txns", { count: row.count })}
                           </span>
                         </span>
                         <span className="shrink-0 text-xs tabular-nums text-slate-500">
@@ -1460,7 +1469,7 @@ export function OverviewDashboard({
                       <div className="space-y-4 border-t border-slate-200 px-4 py-3 text-xs">
                         {row.subcategories.length > 1 && (
                           <div>
-                            <h3 className="text-slate-500">Subcategories</h3>
+                            <h3 className="text-slate-500">{t("Subcategories")}</h3>
                             <ul className="mt-1.5 space-y-1.5">
                               {row.subcategories.map((subcategory) => (
                                 <li
@@ -1470,8 +1479,7 @@ export function OverviewDashboard({
                                   <span className="min-w-0 flex-1 truncate">
                                     {subcategory.name}
                                     <span className="ml-2 text-slate-500">
-                                      {subcategory.count} txn
-                                      {subcategory.count === 1 ? "" : "s"}
+                                      {t(subcategory.count === 1 ? "{count} txn" : "{count} txns", { count: subcategory.count })}
                                     </span>
                                   </span>
                                   <span className="tabular-nums text-slate-500">
@@ -1486,7 +1494,7 @@ export function OverviewDashboard({
                           </div>
                         )}
                         <div>
-                          <h3 className="text-slate-500">Latest transactions</h3>
+                          <h3 className="text-slate-500">{t("Latest transactions")}</h3>
                           <ul className="mt-1.5 space-y-1.5">
                             {row.latest.map(({ transaction, amount }) => (
                               <li
@@ -1514,13 +1522,13 @@ export function OverviewDashboard({
             </ul>
           ) : (
             <p className="flex flex-1 items-center justify-center py-10 text-sm text-slate-500">
-              No expenses recorded {periodName(period)}.
+              {t("No expenses recorded {period}.", { period: periodName(period) })}
             </p>
           )}
           <Pagination
             page={categoryPage.page}
             total={report.categoryRows.length}
-            label="categories"
+            label={t("categories")}
             onChange={categoryPage.setPage}
             className="mt-4 !px-0 !pb-0"
           />
@@ -1530,14 +1538,15 @@ export function OverviewDashboard({
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="calendar" />Recent transactions</h2>
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="calendar" />{t("Recent transactions")}</h2>
           </div>
         </div>
         {report.latestTransactions.length ? (
           <ul className="divide-y divide-slate-100">
             {report.latestTransactions.map((transaction) => {
               const income = isIncome(transaction);
-              const category = data?.categories.find((item) => item.id === transaction.category_id)?.name;
+              const found = data?.categories.find((item) => item.id === transaction.category_id);
+              const category = found && (found.is_system ? t(found.name) : found.name);
               const account = data?.accounts.find((item) => item.id === transaction.account_id)?.name;
               const currency = data?.currencies.find((item) => item.id === transaction.currency_id);
               const direction = income ? "+" : isExpense(transaction) ? "−" : "";
@@ -1548,10 +1557,10 @@ export function OverviewDashboard({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-slate-900">
-                      {transaction.description || category || (income ? "Income" : "Transaction")}
+                      {transaction.description || category || (income ? t("Income") : t("Transaction"))}
                     </span>
                     <span className="mt-1 block truncate text-xs text-slate-500">
-                      {[category, account, parseDate(transaction.transaction_date).toLocaleDateString()].filter(Boolean).join(" · ")}
+                      {[category, account, formatDate(parseDate(transaction.transaction_date))].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span className={`shrink-0 text-sm font-semibold tabular-nums ${income ? "text-emerald-700" : "text-slate-900"}`}>
@@ -1563,14 +1572,14 @@ export function OverviewDashboard({
           </ul>
         ) : (
           <div className="px-5 py-9 text-center">
-            <p className="text-sm font-medium text-slate-700">No transactions yet</p>
-            <p className="mt-1 text-xs text-slate-500">Add your first transaction to start seeing account activity here.</p>
+            <p className="text-sm font-medium text-slate-700">{t("No transactions yet")}</p>
+            <p className="mt-1 text-xs text-slate-500">{t("Add your first transaction to start seeing account activity here.")}</p>
           </div>
         )}
         {report.latestTransactions.length > 0 && (
           <div className="border-t border-slate-100 px-5 py-3 text-right">
             <button type="button" onClick={onViewTransactions} className="text-sm font-semibold text-orange-700 hover:text-orange-800">
-              View all transactions <span aria-hidden="true">→</span>
+              {t("View all transactions")} <span aria-hidden="true">→</span>
             </button>
           </div>
         )}
@@ -1580,10 +1589,10 @@ export function OverviewDashboard({
         <article className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="chart" className="bg-amber-50 text-amber-600" />Budget progress</h2>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="chart" className="bg-amber-50 text-amber-600" />{t("Budget progress")}</h2>
             </div>
             <span className="text-xs text-orange-700">
-              {report.activeBudgets.length} active
+              {t("{count} active", { count: report.activeBudgets.length })}
             </span>
           </div>
           <div className="space-y-5">
@@ -1611,7 +1620,7 @@ export function OverviewDashboard({
                 );
               })
             ) : (
-              <PandaEmpty title="No budgets yet" className="py-2" />
+              <PandaEmpty title={t("No budgets yet")} className="py-2" />
             )}
           </div>
         </article>
@@ -1619,10 +1628,10 @@ export function OverviewDashboard({
         <article className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="target" className="bg-emerald-50 text-emerald-600" />Savings goals</h2>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="target" className="bg-emerald-50 text-emerald-600" />{t("Savings goals")}</h2>
             </div>
             <span className="text-xs text-emerald-700">
-              {report.activeGoals.length} in progress
+              {t("{count} in progress", { count: report.activeGoals.length })}
             </span>
           </div>
           <div className="space-y-3">
@@ -1651,14 +1660,16 @@ export function OverviewDashboard({
                       />
                     </div>
                     <p className="mt-2 text-xs text-slate-500">
-                      {formatMoney(current, report.currencyCode, report.currencySymbol)} of{" "}
-                      {formatMoney(target, report.currencyCode, report.currencySymbol)}
+                      {t("{amount} of {total}", {
+                        amount: formatMoney(current, report.currencyCode, report.currencySymbol),
+                        total: formatMoney(target, report.currencyCode, report.currencySymbol),
+                      })}
                     </p>
                   </div>
                 );
               })
             ) : (
-              <PandaEmpty title="No goals yet" className="py-2" />
+              <PandaEmpty title={t("No goals yet")} className="py-2" />
             )}
           </div>
         </article>
@@ -1667,35 +1678,32 @@ export function OverviewDashboard({
           <PandaFace className="panda-float absolute right-4 top-4 size-14" />
           <div>
             <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
-              Panda’s tip
+              {t("Panda’s tip")}
             </span>
             <h2 className="mt-4 text-lg font-semibold text-slate-900">
               {topBudget && Number(topBudget.total_amount) > 0
-                ? `${topBudget.name} budget update`
-                : "A note for your finances"}
+                ? t("{name} budget update", { name: topBudget.name })
+                : t("A note for your finances")}
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">{insight}</p>
             {topGoal && (
               <p className="mt-4 text-xs text-slate-500">
-                Next goal: {topGoal.name} ·{" "}
-                {Math.round(
-                  (topGoal.reportCurrent /
-                    Math.max(topGoal.reportTarget, 1)) *
-                    100,
-                )}
-                % complete
+                {t("Next goal: {name} · {percent}% complete", {
+                  name: topGoal.name,
+                  percent: Math.round((topGoal.reportCurrent / Math.max(topGoal.reportTarget, 1)) * 100),
+                })}
               </p>
             )}
           </div>
           {upcomingBill && (
             <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Next bill</p>
+              <p className="text-xs text-slate-500">{t("Next bill")}</p>
               <div className="mt-1 flex items-center justify-between gap-3 text-sm">
                 <span className="truncate text-slate-700">
                   {upcomingBill.name}
                 </span>
                 <span className="shrink-0 font-medium text-orange-700">
-                  {parseDate(upcomingBill.due_date).toLocaleDateString()}
+                  {formatDate(parseDate(upcomingBill.due_date))}
                 </span>
               </div>
             </div>
@@ -1704,7 +1712,7 @@ export function OverviewDashboard({
       </section>
 
       <p className="pb-2 text-xs text-slate-500">
-        Totals in {report.currencyCode}. Amounts without an exchange rate are left out.
+        {t("Totals in {code}. Amounts without an exchange rate are left out.", { code: report.currencyCode })}
       </p>
     </div>
   );

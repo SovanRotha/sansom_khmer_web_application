@@ -9,6 +9,8 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "@/lib/i18n";
+import { formatDate, KM_DAY_INITIALS, showingKhmer } from "@/lib/language";
 
 type DateFieldProps = {
   name?: string;
@@ -66,6 +68,7 @@ export function DateField({
   className = "",
   inputClassName,
 }: DateFieldProps) {
+  const t = useT();
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -136,7 +139,7 @@ export function DateField({
       <button
         ref={buttonRef}
         type="button"
-        aria-label="Open calendar"
+        aria-label={t("Open calendar")}
         aria-haspopup="dialog"
         aria-expanded={popup !== null}
         onClick={() => (popup ? close(true) : open(true))}
@@ -182,6 +185,7 @@ function CalendarPopup({
   onChange: (value: string) => void;
   onClose: (returnFocus: boolean) => void;
 }) {
+  const t = useT();
   const popupRef = useRef<HTMLDivElement>(null);
   const moveFocusRef = useRef(takeFocus);
   const onCloseRef = useRef(onClose);
@@ -289,7 +293,7 @@ function CalendarPopup({
   );
   const title =
     view === "days"
-      ? cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+      ? formatDate(cursor, { month: "long", year: "numeric" })
       : view === "months"
         ? String(year)
         : `${firstYear} – ${firstYear + 11}`;
@@ -309,7 +313,7 @@ function CalendarPopup({
     <div
       ref={popupRef}
       role="dialog"
-      aria-label="Choose a date"
+      aria-label={t("Choose a date")}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -324,7 +328,7 @@ function CalendarPopup({
           type="button"
           disabled={view === "years"}
           onClick={() => setView(view === "days" ? "months" : "years")}
-          aria-label={view === "years" ? title : `${title}, choose a ${view === "days" ? "month" : "year"}`}
+          aria-label={view === "years" ? title : t(view === "days" ? "{title}, choose a month" : "{title}, choose a year", { title })}
           className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-900 transition enabled:hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
         >
           <span aria-live="polite">{title}</span>
@@ -339,7 +343,7 @@ function CalendarPopup({
             <button
               key={direction}
               type="button"
-              aria-label={`${direction < 0 ? "Previous" : "Next"} ${unit}`}
+              aria-label={t(`${direction < 0 ? "Previous" : "Next"} ${unit}`)}
               onClick={() => step(direction)}
               className="flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
             >
@@ -356,8 +360,10 @@ function CalendarPopup({
         {view === "days" ? (
           <>
             <div aria-hidden="true" className="grid h-8 grid-cols-7 items-center text-center text-xs font-medium text-slate-400">
-              {WEEKDAYS.map((weekday) => (
-                <span key={weekday}>{weekday.slice(0, 2)}</span>
+              {WEEKDAYS.map((weekday, index) => (
+                <span key={weekday}>
+                  {showingKhmer() ? KM_DAY_INITIALS[index] : weekday.slice(0, 2)}
+                </span>
               ))}
             </div>
             <div className="grid grid-cols-7 gap-y-0.5">
@@ -374,7 +380,7 @@ function CalendarPopup({
                     disabled={isDisabled(key)}
                     aria-pressed={key === selectedKey}
                     aria-current={key === toKey(today) ? "date" : undefined}
-                    aria-label={day.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                    aria-label={formatDate(day, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
                     onClick={() => choose(day)}
                     className={`mx-auto flex size-9 items-center justify-center tabular-nums ${tileClass(key === selectedKey, key === toKey(today))} ${outside ? "opacity-40" : ""}`}
                   >
@@ -410,7 +416,7 @@ function CalendarPopup({
                   }}
                   className={tileClass(selectedKey.startsWith(prefix), toKey(today).startsWith(prefix))}
                 >
-                  {inMonths ? start.toLocaleDateString(undefined, { month: "short" }) : prefix}
+                  {inMonths ? formatDate(start, { month: "short" }) : prefix}
                 </button>
               );
             })}
@@ -428,7 +434,7 @@ function CalendarPopup({
             }}
             className={`${footerClass} text-slate-500 hover:bg-slate-100 hover:text-slate-900`}
           >
-            Clear
+            {t("Clear")}
           </button>
         ) : (
           <span />
@@ -443,7 +449,7 @@ function CalendarPopup({
               }}
               className={`${footerClass} text-orange-700 hover:bg-orange-50`}
             >
-              Today
+              {t("Today")}
             </button>
           )}
         </span>

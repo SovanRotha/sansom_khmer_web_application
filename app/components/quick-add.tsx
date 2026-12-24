@@ -14,6 +14,7 @@ import { describeAccount, formatAccountMoney } from "@/lib/accounts";
 import { categoryEmoji } from "@/lib/category-icons";
 import { localDateKey } from "@/lib/dates";
 import { DateField } from "./date-field";
+import { useT } from "@/lib/i18n";
 
 export type TransactionType = "expense" | "income" | "transfer";
 type QuickAddData = {
@@ -95,6 +96,7 @@ export function QuickAdd({
   onSaved: (transaction: Transaction, summary: string) => void;
   onOpenAccounts: () => void;
 }) {
+  const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
@@ -302,19 +304,19 @@ export function QuickAdd({
         className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6"
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 id="quick-add-title" className="text-lg font-semibold tracking-tight">Add transaction</h2>
+          <h2 id="quick-add-title" className="text-lg font-semibold tracking-tight">{t("Add transaction")}</h2>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            aria-label="Close"
+            aria-label={t("Close")}
             className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11" /></svg>
           </button>
         </div>
 
-        <div role="group" aria-label="Type" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+        <div role="group" aria-label={t("Type")} className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
           {types.map((item) => (
             <button
               key={item.id}
@@ -325,13 +327,13 @@ export function QuickAdd({
                 type === item.id ? `ring-1 ring-inset ${item.active}` : "text-slate-500 hover:text-slate-900"
               }`}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
 
         <label className="flex cursor-text items-baseline justify-center gap-1.5 py-2">
-          <span className="sr-only">Amount</span>
+          <span className="sr-only">{t("Amount")}</span>
           <span aria-hidden="true" className="text-2xl font-semibold text-slate-400">
             {types.find((item) => item.id === type)?.sign}
             {currencyMark(account)}
@@ -353,14 +355,14 @@ export function QuickAdd({
 
         {recent.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-medium text-slate-500">Repeat a recent one</p>
+            <p className="mb-2 text-xs font-medium text-slate-500">{t("Repeat a recent one")}</p>
             <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
               {recent.map((transaction) => (
                 <button key={transaction.id} type="button" onClick={() => repeat(transaction)} className={`${chipClass(false)} shrink-0`}>
                   <span className="max-w-32 truncate">
                     {transaction.description ||
                       data?.categories.find((category) => category.id === transaction.category_id)?.name ||
-                      types.find((item) => item.id === typeOf(transaction))?.label}
+                      t(types.find((item) => item.id === typeOf(transaction))?.label ?? "")}
                   </span>
                   <span className="tabular-nums text-slate-500">
                     {describeAmount(typeOf(transaction), Number(transaction.amount), data?.accounts.find((item) => item.id === transaction.account_id))}
@@ -372,8 +374,8 @@ export function QuickAdd({
         )}
 
         {type !== "transfer" && (
-          <div role="group" aria-label="Category">
-            <p className="mb-2 text-xs font-medium text-slate-500">Category</p>
+          <div role="group" aria-label={t("Category")}>
+            <p className="mb-2 text-xs font-medium text-slate-500">{t("Category")}</p>
             <div className="flex flex-wrap gap-2">
               {shownCategories.map((category) => {
                 const selected = newCategory === null && category.id === categoryId;
@@ -400,20 +402,20 @@ export function QuickAdd({
               })}
               {categories.length > shownCategories.length && (
                 <button type="button" onClick={() => setAllCategories(true)} className={chipClass(false)}>
-                  {categories.length - shownCategories.length} more
+                  {t("{count} more", { count: categories.length - shownCategories.length })}
                 </button>
               )}
               {newCategory === null ? (
                 <button type="button" onClick={() => setNewCategory("")} className={`${chipClass(false)} border-dashed`}>
-                  + New
+                  {t("+ New")}
                 </button>
               ) : (
                 <input
                   autoFocus
                   value={newCategory}
                   maxLength={100}
-                  aria-label="New category name"
-                  placeholder="Category name"
+                  aria-label={t("New category name")}
+                  placeholder={t("Category name")}
                   onChange={(event) => setNewCategory(event.target.value)}
                   onBlur={() => {
                     if (!newCategory.trim()) setNewCategory(null);
@@ -429,39 +431,39 @@ export function QuickAdd({
           value={description}
           maxLength={255}
           onChange={(event) => setDescription(event.target.value)}
-          aria-label="Description, optional"
-          placeholder="What was it for? (optional)"
+          aria-label={t("Description, optional")}
+          placeholder={t("What was it for? (optional)")}
           className={controlClass}
         />
 
         <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3 sm:grid-cols-2">
           <label className="min-w-0 text-xs font-medium text-slate-500">
-            {type === "transfer" ? "From" : "Account"}
+            {type === "transfer" ? t("From") : t("Account")}
             <select
               value={account?.id ?? ""}
               disabled={!data?.accounts.length}
               onChange={(event) => setChosenAccountId(Number(event.target.value))}
               className={`mt-1.5 truncate ${controlClass}`}
             >
-              {!data?.accounts.length && <option value="">{data ? "No accounts yet" : "Loading…"}</option>}
-              {data && data.accounts.length > 0 && !account && <option value="">No account to use</option>}
+              {!data?.accounts.length && <option value="">{data ? t("No accounts yet") : t("Loading…")}</option>}
+              {data && data.accounts.length > 0 && !account && <option value="">{t("No account to use")}</option>}
               {data?.accounts.map((item) => (
                 <option key={item.id} value={item.id} disabled={!canUse(item, type)}>
-                  {canUse(item, type) ? item.name : `${item.name} (${describeAccount(item)})`}
+                  {canUse(item, type) ? item.name : `${item.name} (${describeAccount(item, t)})`}
                 </option>
               ))}
             </select>
           </label>
           {type === "transfer" && (
             <label className="min-w-0 text-xs font-medium text-slate-500">
-              To
+              {t("To")}
               <select
                 value={destination?.id ?? ""}
                 disabled={destinations.length === 0}
                 onChange={(event) => setChosenDestinationId(Number(event.target.value))}
                 className={`mt-1.5 truncate ${controlClass}`}
               >
-                {!destination && <option value="">{destinations.length || !data ? "Choose account" : "No other account"}</option>}
+                {!destination && <option value="">{destinations.length || !data ? t("Choose account") : t("No other account")}</option>}
                 {destinations.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
@@ -472,7 +474,7 @@ export function QuickAdd({
           )}
           {changesCurrency && (
             <label className="min-w-0 text-xs font-medium text-slate-500">
-              Received ({destination?.currency?.code})
+              {t("Received ({code})", { code: destination?.currency?.code ?? "" })}
               <input
                 value={received}
                 onChange={(event) => {
@@ -486,7 +488,7 @@ export function QuickAdd({
             </label>
           )}
           <label className="min-w-0 text-xs font-medium text-slate-500">
-            {date === today ? "Date · today" : "Date"}
+            {date === today ? t("Date · today") : t("Date")}
             <DateField required max={today} value={date} onChange={setDate} className="mt-1.5" inputClassName={controlClass} />
           </label>
         </div>
@@ -494,35 +496,35 @@ export function QuickAdd({
         {account && (
           <p role="status" className={`text-sm ${missing > 0 ? "rounded-xl bg-amber-50 px-4 py-3 text-amber-900" : "text-slate-500"}`}>
             {missing > 0
-              ? `Not enough money. ${account.name} has ${formatAccountMoney(account.current_balance ?? 0, account)}.`
+              ? t("Not enough money. {name} has {amount}.", { name: account.name, amount: formatAccountMoney(account.current_balance ?? 0, account) })
               : type === "income"
-                ? `This is added to ${account.name}.`
-                : `${account.name}: ${describeAccount(account)}`}
+                ? t("This is added to {name}.", { name: account.name })
+                : `${account.name}: ${describeAccount(account, t)}`}
           </p>
         )}
         {data && data.accounts.length > 0 && !account && (
           <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            All your accounts are fixed savings, so no money can be taken out yet.
+            {t("All your accounts are fixed savings, so no money can be taken out yet.")}
           </p>
         )}
         {type === "transfer" && data?.accounts.length === 1 && (
           <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            A transfer needs a second account.{" "}
+            {t("A transfer needs a second account.")}{" "}
             <button type="button" onClick={onOpenAccounts} className="font-semibold underline underline-offset-2">
-              Add an account
+              {t("Add an account")}
             </button>
           </p>
         )}
         {data?.accounts.length === 0 && (
           <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            You need an account first.{" "}
+            {t("You need an account first.")}{" "}
             <button type="button" onClick={onOpenAccounts} className="font-semibold underline underline-offset-2">
-              Add an account
+              {t("Add an account")}
             </button>
           </p>
         )}
-        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-        {added && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Added {added}. Ready for the next one.</p>}
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</p>}
+        {added && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{t("Added {summary}. Ready for the next one.", { summary: added })}</p>}
 
         <div className="flex gap-2">
           <button
@@ -531,7 +533,7 @@ export function QuickAdd({
             disabled={!canSave || saving}
             className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Save + another
+            {t("Save + another")}
           </button>
           <button
             ref={saveRef}
@@ -539,7 +541,7 @@ export function QuickAdd({
             disabled={!canSave || saving}
             className="flex-1 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {saving ? "Saving…" : canSave ? `Save ${describeAmount(type, numericAmount, account)}` : "Save"}
+            {saving ? t("Saving…") : canSave ? t("Save {amount}", { amount: describeAmount(type, numericAmount, account) }) : t("Save")}
           </button>
         </div>
       </form>

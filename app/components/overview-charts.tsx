@@ -9,6 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { useT } from "@/lib/i18n";
 
 /**
  * Chart colours live in globals.css with a light and a dark value each. The
@@ -183,6 +184,7 @@ function ChartFrame({
   tooltip: (index: number) => { x: (width: number) => number; body: ReactNode };
   children: (width: number, active: number | null) => ReactNode;
 }) {
+  const t = useT();
   const [ref, width] = useWidth();
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected !== null && selected < count ? selected : null;
@@ -200,7 +202,7 @@ function ChartFrame({
     <div
       ref={ref}
       role="group"
-      aria-label={`${label}. Use the left and right arrow keys to read values.`}
+      aria-label={`${label}. ${t("Use the left and right arrow keys to read values.")}`}
       tabIndex={0}
       className="relative w-full touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70"
       style={{ height }}
@@ -675,6 +677,7 @@ export function SpendingCalendar({
   /** Short form that fits inside a tile. */
   formatTile: FormatValue;
 }) {
+  const t = useT();
   const [active, setActive] = useState<number | null>(null);
   const values = buckets.map((bucket) =>
     focusedKey
@@ -689,7 +692,7 @@ export function SpendingCalendar({
     <div className="flex flex-1 flex-col">
       <div
         role="group"
-        aria-label={`${label}. Use the arrow keys to read values.`}
+        aria-label={`${label}. ${t("Use the arrow keys to read values.")}`}
         tabIndex={0}
         className="grid flex-1 touch-pan-y gap-1 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 sm:gap-1.5"
         style={{
@@ -744,7 +747,7 @@ export function SpendingCalendar({
                 ) : (
                   <>
                     <span aria-hidden="true">–</span>
-                    <span className="sr-only">No spending</span>
+                    <span className="sr-only">{t("No spending")}</span>
                   </>
                 )}
               </span>
@@ -782,7 +785,7 @@ export function SpendingCalendar({
         })}
       </div>
       <p className="mt-3 flex items-center justify-end gap-1 text-xs text-slate-500">
-        <span className="mr-1">Less</span>
+        <span className="mr-1">{t("Less")}</span>
         {Array.from({ length: HEAT_LEVELS }, (_, index) => (
           <i
             key={index}
@@ -790,7 +793,7 @@ export function SpendingCalendar({
             style={{ backgroundColor: `var(--heat-${index + 1})` }}
           />
         ))}
-        <span className="ml-1">More</span>
+        <span className="ml-1">{t("More")}</span>
       </p>
     </div>
   );

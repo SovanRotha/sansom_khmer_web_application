@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import type { ResourceChoice } from "./resource-table";
+import { useT } from "@/lib/i18n";
 
 const NEW_CATEGORY = "new";
 const controlClass =
@@ -27,6 +28,7 @@ export function ImportCategoryField({
   onCreate,
   onDraftChange,
 }: ImportCategoryFieldProps) {
+  const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export function ImportCategoryField({
   if (draft === null) {
     return (
       <label className="block text-xs font-semibold text-slate-600">
-        Category
+        {t("Category")}
         <select
           value={value ?? ""}
           onChange={(event) =>
@@ -72,13 +74,13 @@ export function ImportCategoryField({
           }
           className={`mt-1 ${controlClass}`}
         >
-          <option value="">No category</option>
+          <option value="">{t("No category")}</option>
           {choices.map((choice) => (
             <option key={choice.value} value={choice.value}>
               {String(choice.metadata?.name ?? choice.label)}
             </option>
           ))}
-          <option value={NEW_CATEGORY}>+ New category…</option>
+          <option value={NEW_CATEGORY}>{t("+ New category…")}</option>
         </select>
       </label>
     );
@@ -87,13 +89,13 @@ export function ImportCategoryField({
   return (
     <div className="text-xs font-semibold text-slate-600">
       <label className="block">
-        New category
+        {t("New category")}
         <input
           autoFocus
           maxLength={100}
           value={draft}
           disabled={saving}
-          placeholder="e.g. Food"
+          placeholder={t("e.g. Food")}
           onChange={(event) => updateDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -113,7 +115,7 @@ export function ImportCategoryField({
           disabled={saving || !draft.trim()}
           className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {saving ? "Adding…" : "Add"}
+          {saving ? t("Adding…") : t("Add")}
         </button>
         <button
           type="button"
@@ -121,10 +123,10 @@ export function ImportCategoryField({
           disabled={saving}
           className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
-      {error && <p role="alert" className="mt-1.5 font-normal text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 font-normal text-red-700">{t(error)}</p>}
     </div>
   );
 }

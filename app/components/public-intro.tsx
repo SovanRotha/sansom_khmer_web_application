@@ -1,4 +1,7 @@
+"use client";
+
 import { BrandMark } from "./brand-mark";
+import { useT } from "@/lib/i18n";
 
 const features = [
   {
@@ -33,8 +36,9 @@ const features = [
   },
 ];
 
-/** What Sansom is, for people who have not signed in yet and for search engines. Rendered on the server. */
+/** What Sansom is, for people who have not signed in yet and for search engines. The server renders it in English; the browser then shows the chosen language. */
 export function PublicIntro() {
+  const t = useT();
   return (
     <section aria-labelledby="public-intro-title" className="min-w-0">
       {/* Phones show the logo in the sign-in card just above. */}
@@ -42,13 +46,13 @@ export function PublicIntro() {
         <BrandMark className="size-12" />
         <p className="leading-tight">
           <span className="block text-lg font-bold tracking-tight text-slate-950">Sansom</span>
-          <span className="block text-sm font-medium text-orange-700" lang="km">សន្សំ · Personal finance</span>
+          <span className="block text-sm font-medium text-orange-700" lang="km">{t("សន្សំ · Personal finance")}</span>
         </p>
       </div>
       <h1 id="public-intro-title" className="text-4xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-5xl lg:mt-8">
-        Save a little. <span className="text-orange-600">Watch it grow.</span>
+        {t("Save a little.")} <span className="text-orange-600">{t("Watch it grow.")}</span>
       </h1>
-      <p className="mt-4 text-lg text-slate-600">Track spending and save more, in riel and dollars.</p>
+      <p className="mt-4 text-lg text-slate-600">{t("Track spending and save more, in riel and dollars.")}</p>
       <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {features.map((feature) => (
           <li key={feature.title} className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm shadow-slate-200/40 transition duration-200 hover:-translate-y-1 hover:border-orange-200 hover:shadow-lg hover:shadow-orange-100 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
@@ -57,8 +61,8 @@ export function PublicIntro() {
                 <path d={feature.icon} />
               </svg>
             </span>
-            <span className="mt-3 block font-semibold text-slate-900">{feature.title}</span>
-            <span className="mt-0.5 block text-sm text-slate-500">{feature.text}</span>
+            <span className="mt-3 block font-semibold text-slate-900">{t(feature.title)}</span>
+            <span className="mt-0.5 block text-sm text-slate-500">{t(feature.text)}</span>
           </li>
         ))}
       </ul>

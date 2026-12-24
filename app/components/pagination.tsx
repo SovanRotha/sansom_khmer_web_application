@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { useCachedState } from "@/lib/page-cache";
+import { useT } from "@/lib/i18n";
 
 export const PAGE_SIZE = 10;
 
@@ -49,6 +50,7 @@ export function Pagination({
   onChange: (page: number) => void;
   className?: string;
 }) {
+  const t = useT();
   const navRef = useRef<HTMLElement>(null);
   const pageCount = Math.ceil(total / PAGE_SIZE);
   if (pageCount <= 1) return null;
@@ -70,7 +72,7 @@ export function Pagination({
         type="button"
         // Stays focusable, so the keyboard position is not lost on the last page.
         aria-disabled={unavailable}
-        aria-label={direction < 0 ? "Previous page" : "Next page"}
+        aria-label={direction < 0 ? t("Previous page") : t("Next page")}
         onClick={() => goTo(page + direction)}
         className={`flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-surface text-slate-600 shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
           unavailable ? "cursor-not-allowed opacity-40" : "hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
@@ -84,14 +86,14 @@ export function Pagination({
   };
 
   return (
-    <nav ref={navRef} aria-label={`Pages of ${label}`} className={`@container border-t border-slate-100 px-4 py-3 ${className}`}>
+    <nav ref={navRef} aria-label={t("Pages of {list}", { list: t(label) })} className={`@container border-t border-slate-100 px-4 py-3 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <p aria-live="polite" className="min-w-0 truncate text-sm tabular-nums text-slate-500">
           <span className="font-semibold text-slate-800">
             {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)}
           </span>{" "}
-          of {total.toLocaleString()}
-          <span className="hidden @xl:inline"> {label}</span>
+          {t("of {total}", { total: total.toLocaleString() })}
+          <span className="hidden @xl:inline"> {t(label)}</span>
         </p>
         <div className="flex items-center gap-1.5">
           {arrow(-1)}
@@ -104,7 +106,7 @@ export function Pagination({
                 {typeof item === "number" ? (
                   <button
                     type="button"
-                    aria-label={`Page ${item}`}
+                    aria-label={t("Page {page}", { page: item })}
                     aria-current={item === page ? "page" : undefined}
                     onClick={() => goTo(item)}
                     className={`flex h-9 min-w-9 items-center justify-center rounded-xl px-2 text-sm font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 ${

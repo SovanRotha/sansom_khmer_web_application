@@ -6,6 +6,7 @@ import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
 import { SkeletonList } from "./motion";
 import { PandaFace } from "./panda";
+import { useT } from "@/lib/i18n";
 
 type ChatMessage = AiMessage & { sendStatus?: "sending" | "failed" };
 
@@ -16,6 +17,7 @@ const suggestions = [
 ];
 
 export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) {
+  const t = useT();
   const [conversations, setConversations] = useCachedState<AiConversation[]>("ai:conversations", []);
   const { pageItems, page, setPage } = usePagination(conversations, "ai:conversations");
   const [conversationId, setConversationId] = useCachedState<number | null>("ai:conversation", null);
@@ -161,28 +163,28 @@ export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) 
     <section className="mx-auto max-w-[1400px] space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">AI finance assistant</h1>
-          <p className="mt-1 text-sm text-slate-500">Ask anything about your money.</p>
-          <p className="mt-1 text-xs text-slate-400">Answers use your recent records.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">{t("AI finance assistant")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t("Ask anything about your money.")}</p>
+          <p className="mt-1 text-xs text-slate-400">{t("Answers use your recent records.")}</p>
         </div>
-        <button type="button" onClick={onOpenInsights} className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-800 transition hover:bg-orange-100">View financial insights</button>
+        <button type="button" onClick={onOpenInsights} className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-800 transition hover:bg-orange-100">{t("View financial insights")}</button>
       </header>
 
-      {error && <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{t(error)}</p>}
 
         <div className="grid min-h-[620px] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="border-b border-slate-200 bg-slate-50/80 p-4 lg:border-b-0 lg:border-r">
-            <button type="button" onClick={newConversation} className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600">+ New conversation</button>
-            <h2 className="mb-2 mt-6 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">Recent conversations</h2>
+            <button type="button" onClick={newConversation} className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600">{t("+ New conversation")}</button>
+            <h2 className="mb-2 mt-6 px-1 text-xs font-bold uppercase tracking-wide text-slate-400">{t("Recent conversations")}</h2>
             <div key={page} className="max-h-48 space-y-1 overflow-y-auto lg:max-h-none">
-              {loading ? <SkeletonList rows={3} label="Loading conversations" className="px-2 py-3" /> : conversations.length ? pageItems.map((conversation) => (
+              {loading ? <SkeletonList rows={3} label={t("Loading conversations")} className="px-2 py-3" /> : conversations.length ? pageItems.map((conversation) => (
                 <button key={conversation.id} type="button" onClick={() => void openConversation(conversation)} className={`w-full rounded-lg px-3 py-2.5 text-left transition ${conversationId === conversation.id ? "bg-surface text-slate-950 shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:bg-surface hover:text-slate-900"}`}>
-                  <span className="block truncate text-sm font-medium">{conversation.title || "Finance conversation"}</span>
-                  <span className="mt-1 block truncate text-xs text-slate-400">{conversation.latest_message?.content || "Start chatting"}</span>
+                  <span className="block truncate text-sm font-medium">{conversation.title || t("Finance conversation")}</span>
+                  <span className="mt-1 block truncate text-xs text-slate-400">{conversation.latest_message?.content || t("Start chatting")}</span>
                 </button>
-              )) : <p className="px-2 py-3 text-sm text-slate-400">Your conversations will appear here.</p>}
+              )) : <p className="px-2 py-3 text-sm text-slate-400">{t("Your conversations will appear here.")}</p>}
             </div>
-            <Pagination page={page} total={conversations.length} label="conversations" onChange={setPage} className="mt-3 !px-1 !pb-0" />
+            <Pagination page={page} total={conversations.length} label={t("conversations")} onChange={setPage} className="mt-3 !px-1 !pb-0" />
           </aside>
 
           <div className="flex min-h-[580px] min-w-0 flex-col">
@@ -190,33 +192,33 @@ export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) 
               {messages.length === 0 ? (
                 <div className="mx-auto flex min-h-[420px] max-w-2xl flex-col justify-center">
                   <PandaFace className="panda-hello mb-3 size-16" />
-                  <h2 className="text-xl font-semibold text-slate-950">Your finances, made clearer</h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">Ask about spending, goals, budgets or bills.</p>
+                  <h2 className="text-xl font-semibold text-slate-950">{t("Your finances, made clearer")}</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">{t("Ask about spending, goals, budgets or bills.")}</p>
                   <div className="mt-6 grid gap-2 sm:grid-cols-3">
-                    {suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => setDraft(suggestion)} className="rounded-xl border border-slate-200 bg-surface p-3 text-left text-xs leading-5 text-slate-600 transition hover:border-orange-200 hover:bg-orange-50/50">{suggestion}</button>)}
+                    {suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => setDraft(t(suggestion))} className="rounded-xl border border-slate-200 bg-surface p-3 text-left text-xs leading-5 text-slate-600 transition hover:border-orange-200 hover:bg-orange-50/50">{t(suggestion)}</button>)}
                   </div>
                 </div>
               ) : messages.map((message) => (
                 <div key={message.id} className={`flex items-end gap-2 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                   {message.role !== "user" && <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-100"><PandaFace className="size-8" /></span>}
                   <article className={`min-w-0 max-w-[90%] rounded-2xl px-4 py-3 sm:max-w-[78%] ${message.role === "user" ? "rounded-br-md bg-orange-500 text-white" : "rounded-bl-md border border-slate-200 bg-slate-50 text-slate-800"}`}>
-                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide opacity-65">{message.role === "user" ? "You" : "Sansom AI"}</p>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide opacity-65">{message.role === "user" ? t("You") : "Sansom AI"}</p>
                     <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{message.content}</p>
-                    {message.sendStatus === "sending" && <p className="mt-2 text-[10px] text-white/75" role="status">Sending...</p>}
-                    {message.sendStatus === "failed" && <button type="button" onClick={() => void retryMessage(message)} disabled={sending} className="mt-2 text-[11px] font-semibold text-white/90 underline underline-offset-2 hover:text-white disabled:opacity-50">Not sent · Retry</button>}
+                    {message.sendStatus === "sending" && <p className="mt-2 text-[10px] text-white/75" role="status">{t("Sending...")}</p>}
+                    {message.sendStatus === "failed" && <button type="button" onClick={() => void retryMessage(message)} disabled={sending} className="mt-2 text-[11px] font-semibold text-white/90 underline underline-offset-2 hover:text-white disabled:opacity-50">{t("Not sent · Retry")}</button>}
                   </article>
                 </div>
               ))}
-              {sending && <div className="text-sm text-slate-400" role="status">Sansom AI is thinking…</div>}
+              {sending && <div className="text-sm text-slate-400" role="status">{t("Sansom AI is thinking…")}</div>}
               <div ref={messageEndRef} />
             </div>
             <form onSubmit={(event) => void sendMessage(event)} className="border-t border-slate-100 p-4 sm:p-5">
-              <label htmlFor="ai-chat-input" className="sr-only">Ask Sansom AI</label>
+              <label htmlFor="ai-chat-input" className="sr-only">{t("Ask Sansom AI")}</label>
               <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-surface p-2 shadow-sm focus-within:border-orange-300 focus-within:ring-2 focus-within:ring-orange-100">
-                <textarea id="ai-chat-input" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={6000} rows={2} placeholder="Ask about your finances..." className="max-h-36 min-h-12 flex-1 resize-y border-0 bg-transparent px-2 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400" />
-                <button type="submit" disabled={sending || !draft.trim()} className="mb-0.5 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">Send</button>
+                <textarea id="ai-chat-input" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={6000} rows={2} placeholder={t("Ask about your finances...")} className="max-h-36 min-h-12 flex-1 resize-y border-0 bg-transparent px-2 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400" />
+                <button type="submit" disabled={sending || !draft.trim()} className="mb-0.5 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">{t("Send")}</button>
               </div>
-              <p className="mt-2 text-center text-[11px] text-slate-400">AI responses can be inaccurate. Verify important financial decisions.</p>
+              <p className="mt-2 text-center text-[11px] text-slate-400">{t("AI responses can be inaccurate. Verify important financial decisions.")}</p>
             </form>
           </div>
         </div>

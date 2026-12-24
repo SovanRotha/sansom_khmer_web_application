@@ -17,6 +17,8 @@ import { formatAccountMoney } from "@/lib/accounts";
 import { localDateKey, parseRecordDate } from "@/lib/dates";
 import { DateField } from "./date-field";
 import { Skeleton } from "./motion";
+import { useT } from "@/lib/i18n";
+import { formatDate } from "@/lib/language";
 
 type Frequency = Exclude<SavingPlanFrequency, "recommended">;
 
@@ -41,11 +43,11 @@ export function goalMoney(amount: number, currency?: Currency | null, short = fa
 }
 
 function shortDate(value: string): string {
-  return parseRecordDate(value).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatDate(parseRecordDate(value), { month: "short", day: "numeric" });
 }
 
 function longDate(value: string): string {
-  return parseRecordDate(value).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  return formatDate(parseRecordDate(value), { month: "long", day: "numeric", year: "numeric" });
 }
 
 /** Days from today to the date, counting both, as the plan does. */
@@ -87,6 +89,7 @@ function PlanSetup({
   onMake: (input: { frequency: SavingPlanFrequency; target_amount: number; target_date: string }) => void;
   onCancel?: () => void;
 }) {
+  const t = useT();
   const today = localDateKey();
   const currency = goal.currency;
   const [amount, setAmount] = useState(String(Number(goal.target_amount) || ""));
@@ -117,7 +120,7 @@ function PlanSetup({
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">
-          I want to save
+          {t("I want to save")}
           <span className="mt-1.5 flex items-center rounded-lg border border-slate-200 bg-surface focus-within:ring-2 focus-within:ring-orange-400">
             <span className="pl-3 text-slate-500">{currency?.symbol || currency?.code}</span>
             <input
@@ -132,20 +135,20 @@ function PlanSetup({
           </span>
         </label>
         <label className="text-sm font-semibold text-slate-700">
-          By
+          {t("By")}
           <DateField value={date} onChange={setDate} className="mt-1.5" inputClassName="block w-full rounded-lg border border-slate-200 bg-surface px-3 py-2.5 font-normal text-slate-900" />
         </label>
       </div>
 
       {saved > 0 && target > 0 && (
         <p className="text-sm text-slate-600">
-          You have saved {goalMoney(saved, currency)} already, so the plan covers the {goalMoney(left, currency)} left.
-          {savedSteps > 0 && ` The ${savedSteps} step${savedSteps === 1 ? "" : "s"} you saved stay as they are.`}
+          {t("You have saved {saved} already, so the plan covers the {left} left.", { saved: goalMoney(saved, currency), left: goalMoney(left, currency) })}
+          {savedSteps > 0 && ` ${t(savedSteps === 1 ? "The {count} step you saved stays as it is." : "The {count} steps you saved stay as they are.", { count: savedSteps })}`}
         </p>
       )}
 
       <fieldset>
-        <legend className="text-sm font-semibold text-slate-700">How often</legend>
+        <legend className="text-sm font-semibold text-slate-700">{t("How often")}</legend>
         <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(["recommended", "daily", "weekly", "monthly"] as const).map((value) => (
             <label
@@ -155,9 +158,9 @@ function PlanSetup({
               }`}
             >
               <input type="radio" name="frequency" value={value} checked={frequency === value} onChange={() => setFrequency(value)} className="sr-only" />
-              <span className="block font-semibold">{value === "recommended" ? "Recommended" : FREQUENCY_TEXT[value].label}</span>
+              <span className="block font-semibold">{value === "recommended" ? t("Recommended") : t(FREQUENCY_TEXT[value].label)}</span>
               {value === "recommended" && days > 0 && (
-                <span className="block text-xs text-slate-500">{FREQUENCY_TEXT[recommended].label.toLowerCase()} for {days} day{days === 1 ? "" : "s"}</span>
+                <span className="block text-xs text-slate-500">{t(days === 1 ? "{frequency} for {days} day" : "{frequency} for {days} days", { frequency: t(FREQUENCY_TEXT[recommended].label).toLowerCase(), days })}</span>
               )}
             </label>
           ))}
@@ -165,23 +168,26 @@ function PlanSetup({
       </fieldset>
 
       <p role="status" className={`rounded-xl px-4 py-3 text-sm ${problem ? "bg-slate-50 text-slate-600" : "bg-orange-50 text-orange-950"}`}>
-        {problem ?? (
-          <>
-            About <strong>{steps} step{steps === 1 ? "" : "s"}</strong>, {FREQUENCY_TEXT[chosen].unit === "day" ? "one a day" : `one ${FREQUENCY_TEXT[chosen].each}`}, of around{" "}
-            <strong>{goalMoney(Math.round(left / steps), currency)}</strong> each. The amounts change from step to step and start a little smaller, and together they make exactly{" "}
-            {goalMoney(left, currency)} by {longDate(date)}.
-          </>
+        {problem ? t(problem) : t(
+          "{about}, {each}, of around {amount} each. The amounts change from step to step and start a little smaller, and together they make exactly {total} by {date}.",
+          {
+            about: t(steps === 1 ? "About {steps} step" : "About {steps} steps", { steps }),
+            each: t(`one ${FREQUENCY_TEXT[chosen].each}`),
+            amount: goalMoney(Math.round(left / steps), currency),
+            total: goalMoney(left, currency),
+            date: longDate(date),
+          },
         )}
       </p>
 
       <div className="flex flex-wrap justify-end gap-3">
         {onCancel && (
           <button type="button" onClick={onCancel} className={`rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${focusRing}`}>
-            Back to plan
+            {t("Back to plan")}
           </button>
         )}
         <button type="submit" disabled={busy || problem !== null} className={`rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}>
-          {busy ? "Making your plan…" : plan?.steps.length ? "Make a new plan" : "Make my plan"}
+          {busy ? t("Making your plan…") : plan?.steps.length ? t("Make a new plan") : t("Make my plan")}
         </button>
       </div>
     </form>
@@ -201,6 +207,7 @@ function Hexagon({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const t = useT();
   const saved = step.goal_contribution_id !== null;
   const due = !saved && step.due_date <= today;
   const isToday = step.due_date === today;
@@ -213,7 +220,7 @@ function Hexagon({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      aria-label={`${amount} for ${longDate(step.due_date)}${saved ? ", saved" : due ? ", due" : ""}`}
+      aria-label={t(saved ? "{amount} for {date}, saved" : due ? "{amount} for {date}, due" : "{amount} for {date}", { amount, date: longDate(step.due_date) })}
       className={`group relative mx-auto block aspect-[866/1000] w-full max-w-[5.5rem] transition hover:-translate-y-0.5 ${focusRing} focus-visible:rounded-lg`}
     >
       <span aria-hidden="true" className={`absolute inset-0 ${edge}`} style={{ clipPath: HEXAGON }} />
@@ -228,7 +235,7 @@ function Hexagon({
           </svg>
         )}
         <span className="text-[0.95rem] font-bold tabular-nums sm:text-base">{amount}</span>
-        <span className={`text-[0.65rem] font-medium ${saved ? "text-orange-100" : "text-slate-500"}`}>{isToday ? "Today" : shortDate(step.due_date)}</span>
+        <span className={`text-[0.65rem] font-medium ${saved ? "text-orange-100" : "text-slate-500"}`}>{isToday ? t("Today") : shortDate(step.due_date)}</span>
       </span>
     </button>
   );
@@ -252,6 +259,7 @@ function Tracker({
   onSave: (step: GoalPlanStep, fromAccountId: number | null) => void;
   onUndo: (step: GoalPlanStep) => void;
 }) {
+  const t = useT();
   const { goal, steps } = plan;
   const currency = goal.currency;
   const today = localDateKey();
@@ -269,25 +277,25 @@ function Tracker({
 
   return (
     <div className="space-y-4">
-      <section aria-label="Saving challenge" className="rounded-2xl border border-orange-200 bg-gradient-to-b from-orange-50 to-surface p-3 sm:p-6">
+      <section aria-label={t("Saving challenge")} className="rounded-2xl border border-orange-200 bg-gradient-to-b from-orange-50 to-surface p-3 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-700">Savings challenge tracker</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-700">{t("Savings challenge tracker")}</p>
             <h4 className="mt-1 text-xl font-bold text-slate-950">{goal.name}</h4>
           </div>
           <p className="text-sm text-slate-600 sm:text-right">
             <span className="block text-lg font-bold tabular-nums text-slate-950">
-              {goalMoney(saved, currency)} <span className="text-sm font-medium text-slate-500">of {goalMoney(target, currency)}</span>
+              {goalMoney(saved, currency)} <span className="text-sm font-medium text-slate-500">{t("of {amount}", { amount: goalMoney(target, currency) })}</span>
             </span>
-            {savedSteps.length} of {steps.length} steps saved
+            {t("{saved} of {total} steps saved", { saved: savedSteps.length, total: steps.length })}
           </p>
         </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-orange-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label="Saved so far">
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-orange-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label={t("Saved so far")}>
           <div className="bar-grow h-full rounded-full bg-orange-500 transition-[width]" style={{ width: `${progress}%` }} />
         </div>
         {behind > 0 && (
           <p className="mt-3 text-sm text-amber-900">
-            {goalMoney(behind, currency)} from earlier days is still waiting. The amber steps show which.
+            {t("{amount} from earlier days is still waiting. The amber steps show which.", { amount: goalMoney(behind, currency) })}
           </p>
         )}
 
@@ -297,7 +305,7 @@ function Tracker({
           ))}
         </div>
 
-        <p className="mt-2 text-right text-sm font-bold uppercase tracking-wider text-orange-800">Save {goalMoney(target, currency)}</p>
+        <p className="mt-2 text-right text-sm font-bold uppercase tracking-wider text-orange-800">{t("Save {amount}", { amount: goalMoney(target, currency) })}</p>
       </section>
 
       {selected && (
@@ -308,23 +316,23 @@ function Tracker({
             </p>
             <p className="text-sm text-slate-500">
               {selected.goal_contribution_id !== null
-                ? "Saved. Undo it if it was a mistake: the money goes back."
+                ? t("Saved. Undo it if it was a mistake: the money goes back.")
                 : goal.account
-                  ? `Goes into ${goal.account.name}.`
-                  : "Recorded on the goal."}
+                  ? t("Goes into {name}.", { name: goal.account.name })
+                  : t("Recorded on the goal.")}
             </p>
           </div>
           {selected.goal_contribution_id !== null ? (
             <button type="button" disabled={busy} onClick={() => onUndo(selected)} className={`rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}>
-              {busy ? "Undoing…" : "Undo"}
+              {busy ? t("Undoing…") : t("Undo")}
             </button>
           ) : (
             <div className="flex items-end gap-2">
               {goal.account_id !== null && (
                 <label className="min-w-0 flex-1 text-xs font-semibold text-slate-600 sm:flex-none">
-                  Money from
+                  {t("Money from")}
                   <select value={from} onChange={(event) => onFromChange(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm font-normal text-slate-900 sm:w-52">
-                    <option value="">New money</option>
+                    <option value="">{t("New money")}</option>
                     {sources.map((account) => (
                       <option key={account.id} value={account.id}>
                         {account.name}
@@ -340,7 +348,7 @@ function Tracker({
                 onClick={() => onSave(selected, from ? Number(from) : null)}
                 className={`shrink-0 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50 ${focusRing} ${goal.account_id === null ? "w-full sm:w-auto" : ""}`}
               >
-                {busy ? "Saving…" : `Save ${goalMoney(Number(selected.amount), currency)}`}
+                {busy ? t("Saving…") : t("Save {amount}", { amount: goalMoney(Number(selected.amount), currency) })}
               </button>
             </div>
           )}
@@ -352,13 +360,14 @@ function Tracker({
 
 /** The back of the card: every amount saved to the goal and the balance after it. */
 function BudgetSheet({ goal }: { goal: Goal }) {
+  const t = useT();
   const currency = goal.currency;
   const contributions = goal.contributions ?? [];
   const fromContributions = contributions.reduce((sum, item) => sum + Number(item.amount), 0);
   const before = Math.round((Number(goal.current_amount) - fromContributions) * 10_000) / 10_000;
   const entries = [
-    ...(before !== 0 ? [{ key: "before", date: "", description: "Saved before", amount: before }] : []),
-    ...contributions.map((item) => ({ key: String(item.id), date: item.contribution_date, description: item.notes || "Saved", amount: Number(item.amount) })),
+    ...(before !== 0 ? [{ key: "before", date: "", description: t("Saved before"), amount: before }] : []),
+    ...contributions.map((item) => ({ key: String(item.id), date: item.contribution_date, description: item.notes || t("Saved"), amount: Number(item.amount) })),
   ];
   const rows = entries.map((entry, index) => ({
     ...entry,
@@ -366,23 +375,23 @@ function BudgetSheet({ goal }: { goal: Goal }) {
   }));
 
   return (
-    <section aria-label="Budget sheet" className="rounded-2xl border border-orange-200 bg-orange-50/60 p-3 sm:p-6">
-      <h4 className="text-center text-lg font-bold uppercase tracking-wide text-slate-950 sm:text-xl">Budget sheet</h4>
-      <p className="text-center text-sm text-slate-600">{goal.name} · savings challenge tracker</p>
+    <section aria-label={t("Budget sheet")} className="rounded-2xl border border-orange-200 bg-orange-50/60 p-3 sm:p-6">
+      <h4 className="text-center text-lg font-bold uppercase tracking-wide text-slate-950 sm:text-xl">{t("Budget sheet")}</h4>
+      <p className="text-center text-sm text-slate-600">{goal.name} · {t("savings challenge tracker")}</p>
       <div className="mt-4 overflow-x-auto rounded-xl border border-slate-300 bg-surface">
         <table className="w-full text-xs sm:text-sm [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 sm:[&_td]:px-3 sm:[&_th]:px-3">
           <thead>
             <tr className="border-b border-slate-300 text-left text-xs text-slate-600">
-              <th className="font-semibold">Date</th>
-              <th className="border-l border-slate-200 font-semibold">Description</th>
-              <th className="border-l border-slate-200 text-right font-semibold"><span className="sm:hidden">+/−</span><span className="hidden sm:inline">+/− Amount</span></th>
-              <th className="border-l border-slate-200 text-right font-semibold">Balance</th>
+              <th className="font-semibold">{t("Date")}</th>
+              <th className="border-l border-slate-200 font-semibold">{t("Description")}</th>
+              <th className="border-l border-slate-200 text-right font-semibold"><span className="sm:hidden">+/−</span><span className="hidden sm:inline">{t("+/− Amount")}</span></th>
+              <th className="border-l border-slate-200 text-right font-semibold">{t("Balance")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4} className="py-6 text-center text-slate-500">Nothing saved yet. Save your first step on the tracker.</td>
+                <td colSpan={4} className="py-6 text-center text-slate-500">{t("Nothing saved yet. Save your first step on the tracker.")}</td>
               </tr>
             ) : (
               rows.map((row) => (
@@ -406,6 +415,7 @@ function BudgetSheet({ goal }: { goal: Goal }) {
 
 /** Make a plan for a goal, tick off its steps as money is saved, and see what was saved. */
 export function SavingPlanDialog({ goal: start, onClose, onChanged }: { goal: Goal; onClose: () => void; onChanged: () => void }) {
+  const t = useT();
   const [plan, setPlan] = useState<SavingPlan | null>(null);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [view, setView] = useState<"setup" | "tracker" | "sheet">("tracker");
@@ -457,7 +467,7 @@ export function SavingPlanDialog({ goal: start, onClose, onChanged }: { goal: Go
       return savingPlansApi.get(goal.id);
     });
   const removePlan = () => {
-    if (!window.confirm("Remove the steps you have not saved yet? What you saved stays.")) return;
+    if (!window.confirm(t("Remove the steps you have not saved yet? What you saved stays."))) return;
     void run(async () => {
       await savingPlansApi.remove(goal.id);
       return savingPlansApi.get(goal.id);
@@ -472,25 +482,25 @@ export function SavingPlanDialog({ goal: start, onClose, onChanged }: { goal: Go
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4" onKeyDown={(event) => event.key === "Escape" && !busy && onClose()}>
-      <button type="button" aria-label="Close saving plan" disabled={busy} onClick={onClose} className="absolute inset-0 bg-black/50" />
+      <button type="button" aria-label={t("Close saving plan")} disabled={busy} onClick={onClose} className="absolute inset-0 bg-black/50" />
       <section role="dialog" aria-modal="true" aria-labelledby="saving-plan-title" className="relative z-10 max-h-[calc(100dvh-1rem)] w-full max-w-4xl overflow-y-auto rounded-2xl bg-surface p-4 shadow-2xl sm:max-h-[94vh] sm:p-7">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 id="saving-plan-title" className="text-lg font-bold text-slate-950 sm:text-xl">Saving plan · {goal.name}</h3>
+            <h3 id="saving-plan-title" className="text-lg font-bold text-slate-950 sm:text-xl">{t("Saving plan")} · {goal.name}</h3>
             <p className="mt-1 text-sm text-slate-600">
               {view === "setup"
-                ? "Set your target and Sansom splits it into steps to tick off."
+                ? t("Set your target and Sansom splits it into steps to tick off.")
                 : goal.target_date
-                  ? `Reach ${goalMoney(Number(goal.target_amount), goal.currency)} by ${longDate(goal.target_date)}.`
-                  : "Tick off a step each time you save."}
+                  ? t("Reach {amount} by {date}.", { amount: goalMoney(Number(goal.target_amount), goal.currency), date: longDate(goal.target_date) })
+                  : t("Tick off a step each time you save.")}
             </p>
           </div>
-          <button type="button" disabled={busy} onClick={onClose} className={`shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 ${focusRing}`}>Close</button>
+          <button type="button" disabled={busy} onClick={onClose} className={`shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 ${focusRing}`}>{t("Close")}</button>
         </div>
 
         {hasSteps && view !== "setup" && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <div role="tablist" aria-label="Plan views" className="flex w-full rounded-xl border border-slate-200 p-1 sm:w-auto">
+            <div role="tablist" aria-label={t("Plan views")} className="flex w-full rounded-xl border border-slate-200 p-1 sm:w-auto">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -500,27 +510,27 @@ export function SavingPlanDialog({ goal: start, onClose, onChanged }: { goal: Go
                   onClick={() => setView(tab.id)}
                   className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition sm:flex-none ${focusRing} ${view === tab.id ? "bg-orange-50 text-orange-700" : "text-slate-500 hover:text-slate-900"}`}
                 >
-                  {tab.label}
+                  {t(tab.label)}
                 </button>
               ))}
             </div>
             <div className="flex gap-2">
               <button type="button" disabled={busy} onClick={() => setView("setup")} className={`rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${focusRing}`}>
-                Change plan
+                {t("Change plan")}
               </button>
               <button type="button" disabled={busy} onClick={removePlan} className={`rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600 ${focusRing}`}>
-                Remove plan
+                {t("Remove plan")}
               </button>
             </div>
           </div>
         )}
 
-        {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
 
         <div className="mt-5">
           {plan === null && !error ? (
             <div role="status" className="space-y-3">
-              <span className="sr-only">Loading the plan…</span>
+              <span className="sr-only">{t("Loading the plan…")}</span>
               <Skeleton className="h-3 w-full rounded-full" />
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                 {Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}

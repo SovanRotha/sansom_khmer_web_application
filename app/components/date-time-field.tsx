@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DateField } from "./date-field";
+import { useT } from "@/lib/i18n";
 
 /**
  * A day with a time that may be left empty, because many records only state the
@@ -20,6 +21,7 @@ export function DateTimeField({
   className?: string;
   inputClassName: string;
 }) {
+  const t = useT();
   const [value, setValue] = useState(defaultValue);
 
   return (
@@ -32,7 +34,7 @@ export function DateTimeField({
         inputClassName={inputClassName}
       />
       <TimeInput
-        label="Time, optional"
+        label={t("Time, optional")}
         value={value.slice(11)}
         onChange={(time) => setValue(joinDateTime(value.slice(0, 10), time))}
         className={inputClassName}

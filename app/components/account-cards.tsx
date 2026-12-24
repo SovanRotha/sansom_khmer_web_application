@@ -8,6 +8,7 @@ import { formatRecordDate, parseRecordDate } from "@/lib/dates";
 import { useCachedState } from "@/lib/page-cache";
 import { Skeleton } from "./motion";
 import type { TransactionType } from "./quick-add";
+import { useT } from "@/lib/i18n";
 
 const typeDetails: Record<string, { icon: string; label: string }> = {
   cash: { icon: "💵", label: "Cash" },
@@ -40,6 +41,7 @@ function Money({ amount, account, className }: { amount: number; account: Financ
 
 /** The balance, and for a moment by how much it has just changed. */
 function Balance({ account }: { account: FinancialAccount }) {
+  const t = useT();
   const balance = account.current_balance;
   const [last, setLast] = useState({ balance, change: 0 });
   if (last.balance !== balance) {
@@ -48,10 +50,10 @@ function Balance({ account }: { account: FinancialAccount }) {
   }
 
   if (typeof balance !== "number") {
-    if (balance === null) return <p className="text-sm text-slate-500">Needs an exchange rate</p>;
+    if (balance === null) return <p className="text-sm text-slate-500">{t("Needs an exchange rate")}</p>;
     return (
       <span role="status">
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">{t("Loading…")}</span>
         <Skeleton className="h-9 w-36" />
       </span>
     );
@@ -76,6 +78,7 @@ function Balance({ account }: { account: FinancialAccount }) {
 }
 
 function FixedTerm({ account }: { account: FinancialAccount }) {
+  const t = useT();
   if (!account.matures_on) return null;
   const start = parseRecordDate(account.opening_balance_date).getTime();
   const end = parseRecordDate(account.matures_on).getTime();
@@ -83,11 +86,11 @@ function FixedTerm({ account }: { account: FinancialAccount }) {
   return (
     <div className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
       <p className="font-medium">
-        {account.is_locked ? `Locked until ${formatRecordDate(account.matures_on)}` : `Term ended ${formatRecordDate(account.matures_on)}`}
+        {t(account.is_locked ? "Locked until {date}" : "Term ended {date}", { date: formatRecordDate(account.matures_on) })}
       </p>
       <div
         role="progressbar"
-        aria-label="Part of the term that has passed"
+        aria-label={t("Part of the term that has passed")}
         aria-valuenow={Math.round(passed * 100)}
         className="mt-2 h-1.5 overflow-hidden rounded-full bg-amber-200"
       >
@@ -110,6 +113,7 @@ function AccountCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const details = typeDetails[account.account_type] ?? typeDetails.bank;
   const logo = getStorageUrl(account.institution?.logo);
   const movements = accountMovements(account, transactions);
@@ -121,9 +125,9 @@ function AccountCard({
   const moneyOut = thisMonth.reduce((sum, { amount }) => sum + Math.min(0, amount), 0);
   const ending = account.account_number_masked?.replace(/[•*\s]/g, "");
   const moves: { type: TransactionType; label: string; icon: string }[] = [
-    { type: "income", label: "Money in", icon: "M12 5v14M6 13l6 6 6-6" },
-    { type: "expense", label: "Money out", icon: "M12 19V5M6 11l6-6 6 6" },
-    { type: "transfer", label: "Transfer", icon: "M4 8h15l-4-4M20 16H5l4 4" },
+    { type: "income", label: t("Money in"), icon: "M12 5v14M6 13l6 6 6-6" },
+    { type: "expense", label: t("Money out"), icon: "M12 19V5M6 11l6-6 6 6" },
+    { type: "transfer", label: t("Transfer"), icon: "M4 8h15l-4-4M20 16H5l4 4" },
   ];
 
   return (
@@ -142,27 +146,27 @@ function AccountCard({
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold text-slate-950">{account.name}</h3>
           <p className="truncate text-xs text-slate-500">
-            {[details.label, account.institution?.name, ending && `•••• ${ending}`, !account.is_active && "Not active"]
+            {[t(details.label), account.institution?.name, ending && `•••• ${ending}`, !account.is_active && t("Not active")]
               .filter(Boolean)
               .join(" · ")}
           </p>
         </div>
         <div className="flex shrink-0 gap-0.5">
-          <button type="button" onClick={onEdit} aria-label={`Edit ${account.name}`} title="Edit" className={`flex size-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}>
+          <button type="button" onClick={onEdit} aria-label={t("Edit {name}", { name: account.name })} title={t("Edit")} className={`flex size-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4.5"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" /></svg>
           </button>
-          <button type="button" onClick={onDelete} aria-label={`Delete ${account.name}`} title="Delete" className={`flex size-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600 ${focusRing}`}>
+          <button type="button" onClick={onDelete} aria-label={t("Delete {name}", { name: account.name })} title={t("Delete")} className={`flex size-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600 ${focusRing}`}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4.5"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
           </button>
         </div>
       </header>
 
       <div>
-        <p className="mb-1 text-xs font-medium text-slate-500">Balance</p>
+        <p className="mb-1 text-xs font-medium text-slate-500">{t("Balance")}</p>
         <Balance account={account} />
         {typeof account.current_balance === "number" && account.current_balance < 0 && (
           <p className="mt-2 text-sm text-red-600">
-            More has gone out than this account held. Look for repeated transactions, or edit the opening balance.
+            {t("More has gone out than this account held. Look for repeated transactions, or edit the opening balance.")}
           </p>
         )}
       </div>
@@ -190,20 +194,20 @@ function AccountCard({
       <div className="mt-auto border-t border-slate-100 pt-4">
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-xs text-slate-500">In this month</dt>
+            <dt className="text-xs text-slate-500">{t("In this month")}</dt>
             <dd className={`mt-0.5 font-semibold tabular-nums ${moneyIn > 0 ? "text-emerald-700" : "text-slate-500"}`}>{moneyIn > 0 ? "+" : ""}{formatAccountMoney(moneyIn, account)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Out this month</dt>
+            <dt className="text-xs text-slate-500">{t("Out this month")}</dt>
             <dd className={`mt-0.5 font-semibold tabular-nums ${moneyOut < 0 ? "text-rose-700" : "text-slate-500"}`}>{formatAccountMoney(moneyOut, account)}</dd>
           </div>
         </dl>
         {movements.length > 0 ? (
-          <ul aria-label="Latest transactions" className="mt-4 space-y-2.5">
+          <ul aria-label={t("Latest transactions")} className="mt-4 space-y-2.5">
             {movements.slice(0, LATEST).map(({ transaction, amount }) => (
               <li key={transaction.id} className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate text-slate-700">
-                  {transaction.description || (transaction.type === "transfer" ? "Transfer" : amount > 0 ? "Money in" : "Money out")}
+                  {transaction.description || (transaction.type === "transfer" ? t("Transfer") : amount > 0 ? t("Money in") : t("Money out"))}
                   <span className="ml-2 text-xs text-slate-500">{formatRecordDate(transaction.transaction_date).slice(0, 5)}</span>
                 </span>
                 <span className={`shrink-0 font-medium tabular-nums ${amount > 0 ? "text-emerald-700" : "text-slate-900"}`}>
@@ -214,7 +218,7 @@ function AccountCard({
             ))}
           </ul>
         ) : (
-          <p className="mt-4 text-sm text-slate-500">Nothing recorded yet.</p>
+          <p className="mt-4 text-sm text-slate-500">{t("Nothing recorded yet.")}</p>
         )}
       </div>
     </article>
@@ -237,6 +241,7 @@ export function AccountCards({
   onEdit: (accountId: number) => void;
   onDelete: (accountId: number) => void;
 }) {
+  const t = useT();
   const [transactions, setTransactions] = useCachedState<Transaction[]>("accounts:transactions", []);
 
   useEffect(() => {
@@ -263,11 +268,11 @@ export function AccountCards({
   return (
     <div className="space-y-4">
       {totals.size > 0 && (
-        <dl aria-label="Total in each currency" className="flex flex-wrap gap-x-10 gap-y-4 rounded-2xl border border-slate-200 bg-surface px-5 py-4 shadow-sm">
+        <dl aria-label={t("Total in each currency")} className="flex flex-wrap gap-x-10 gap-y-4 rounded-2xl border border-slate-200 bg-surface px-5 py-4 shadow-sm">
           {Array.from(totals.values(), ({ account, amount, count }) => (
             <div key={account.currency_id}>
               <dt className="text-xs font-medium text-slate-500">
-                Total {account.currency?.code} · {count} account{count === 1 ? "" : "s"}
+                {t(count === 1 ? "Total {code} · {count} account" : "Total {code} · {count} accounts", { code: account.currency?.code ?? "", count })}
               </dt>
               <dd className="mt-1">
                 <Money amount={amount} account={account} className={`text-2xl ${amount < 0 ? "text-red-600" : "text-slate-950"}`} />

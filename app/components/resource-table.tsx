@@ -13,6 +13,7 @@ import { Pagination, usePagination } from "./pagination";
 import { Icon } from "./line-icons";
 import { Skeleton } from "./motion";
 import { PandaEmpty } from "./panda";
+import { useT, type Translate } from "@/lib/i18n";
 
 export type ResourceField = {
   name: string;
@@ -90,18 +91,18 @@ function displayValue(value: unknown): string {
 }
 
 /** A value as a table cell shows it: numbers grouped and rounded, yes or no as a tick or a dash. */
-function cellValue(field: ResourceField | undefined, value: unknown): ReactNode {
+function cellValue(field: ResourceField | undefined, value: unknown, t: Translate): ReactNode {
   if (field?.type === "boolean" || typeof value === "boolean") {
     const yes = value === true || value === 1 || value === "1" || value === "true";
     return yes ? (
       <span className="inline-flex size-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
         <Icon name="check" />
-        <span className="sr-only">Yes</span>
+        <span className="sr-only">{t("Yes")}</span>
       </span>
     ) : (
       <span className="text-slate-400">
         <span aria-hidden="true">—</span>
-        <span className="sr-only">No</span>
+        <span className="sr-only">{t("No")}</span>
       </span>
     );
   }
@@ -155,9 +156,9 @@ function initialFieldValue(field: ResourceField): string | number | boolean {
 }
 
 /** An account's balance or lock, shown while choosing but not in the table. */
-function optionText(option: ResourceChoice): string {
+function optionText(option: ResourceChoice, t: Translate): string {
   const detail = option.metadata?.detail;
-  return typeof detail === "string" ? `${option.label} · ${detail}` : option.label;
+  return typeof detail === "string" ? `${t(option.label)} · ${detail}` : t(option.label);
 }
 
 function colorInputValue(value: unknown, fallback: string): string {
@@ -175,6 +176,7 @@ export function ResourceTable({
   onAdd,
   renderRows,
 }: ResourceTableProps) {
+  const t = useT();
   const [rows, setRows] = useCachedState<ResourceRow[]>(`rows:${title}`, []);
   const { import_enabled: importEnabled } = useAppStatus();
   const [loading, setLoading] = useState(() => !isPageCached(`rows:${title}`));
@@ -408,10 +410,9 @@ export function ResourceTable({
         setDialogOpen(true);
         setRows((currentRows) => [createdRecord, ...currentRows]);
         setError(
-          `Record created, but its image could not be uploaded. ${getErrorMessage(
-            caughtError,
-            "Try selecting the image again.",
-          )}`,
+          t("Record created, but its image could not be uploaded. {error}", {
+            error: t(getErrorMessage(caughtError, "Try selecting the image again.")),
+          }),
         );
         return;
       }
@@ -430,8 +431,8 @@ export function ResourceTable({
   async function remove(row: ResourceRow) {
     const question =
       title === "Accounts"
-        ? `Delete ${String(row.name)}? All of its transactions are deleted too.`
-        : `Delete this ${title.toLowerCase()} record?`;
+        ? t("Delete {name}? All of its transactions are deleted too.", { name: String(row.name) })
+        : t("Delete this {record} record?", { record: t(title).toLowerCase() });
     if (!window.confirm(question)) {
       return;
     }
@@ -453,7 +454,7 @@ export function ResourceTable({
     if (
       !editing ||
       !actions.removeImage ||
-      !window.confirm(`Remove this ${field.label.toLowerCase()}?`)
+      !window.confirm(t("Remove this {field}?", { field: t(field.label).toLowerCase() }))
     ) {
       return;
     }
@@ -502,7 +503,7 @@ export function ResourceTable({
   }
 
   const columns = ["id", ...fields.filter((field) => !field.hideInTable).map((field) => field.name)];
-  const recordLabel = title === "Transactions" ? "transaction" : title === "Accounts" ? "account" : title.toLowerCase();
+  const recordLabel = title === "Transactions" ? t("transaction") : title === "Accounts" ? t("account") : t(title).toLowerCase();
   function withRow(id: number, action: (row: ResourceRow) => void) {
     const row = rows.find((item) => item.id === id);
     if (row) action(row);
@@ -512,9 +513,14 @@ export function ResourceTable({
     <section className={renderRows ? "scroll-mt-24" : "scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm"}>
       <header className={`flex flex-wrap items-center justify-between gap-3 ${renderRows ? "pb-4" : "border-b border-slate-100 px-5 py-4"}`}>
         <div>
-          <h2 className="font-semibold text-slate-950">{title}</h2>
+          <h2 className="font-semibold text-slate-950">{t(title)}</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {rows.length} {title === "Accounts" ? "account" : "record"}{rows.length === 1 ? "" : "s"}
+            {t(
+              title === "Accounts"
+                ? rows.length === 1 ? "{count} account" : "{count} accounts"
+                : rows.length === 1 ? "{count} record" : "{count} records",
+              { count: rows.length },
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -523,41 +529,41 @@ export function ResourceTable({
               {importEnabled && <button
                 type="button"
                 onClick={() => setImportOpen(true)}
-                aria-label="Import a bank file"
-                title="Import a bank file"
+                aria-label={t("Import a bank file")}
+                title={t("Import a bank file")}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
               >
                 <Icon name="upload" />
-                Import
+                {t("Import")}
               </button>}
               <button
                 type="button"
                 onClick={exportTransactionsCsv}
                 disabled={loading || rows.length === 0}
-                aria-label="Export as CSV"
-                title="Export as CSV"
+                aria-label={t("Export as CSV")}
+                title={t("Export as CSV")}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Icon name="download" />
-                CSV
+                {t("CSV")}
               </button>
             </>
           )}
           <button
             type="button"
             onClick={onAdd ?? (() => openForm(null))}
-            aria-label={title === "Transactions" || title === "Accounts" ? `Add ${recordLabel}` : "Add record"}
+            aria-label={title === "Transactions" || title === "Accounts" ? t("Add {record}", { record: recordLabel }) : t("Add record")}
             className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
           >
             <Icon name="plus" />
-            Add
+            {t("Add")}
           </button>
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={loading}
-            aria-label={loading && rows.length > 0 ? "Refreshing" : "Refresh"}
-            title="Refresh"
+            aria-label={loading && rows.length > 0 ? t("Refreshing") : t("Refresh")}
+            title={t("Refresh")}
             className="flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
           >
             <Icon name="refresh" className={`size-4 ${loading && rows.length > 0 ? "animate-spin" : ""}`} />
@@ -572,7 +578,7 @@ export function ResourceTable({
             setImportOpen(false);
             setPage(1);
             void refresh();
-            window.alert(`${count} transaction${count === 1 ? "" : "s"} added to your account.`);
+            window.alert(t(count === 1 ? "{count} transaction added to your account." : "{count} transactions added to your account.", { count }));
           }}
         />
       )}
@@ -582,7 +588,7 @@ export function ResourceTable({
           role="alert"
           className="mx-5 mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700"
         >
-          {error}
+          {t(error)}
         </div>
       )}
 
@@ -590,7 +596,7 @@ export function ResourceTable({
         <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
           <button
             type="button"
-            aria-label="Close dialog"
+            aria-label={t("Close dialog")}
             disabled={saving}
             onClick={() => {
               setDialogOpen(false);
@@ -620,11 +626,11 @@ export function ResourceTable({
                     className="text-lg font-semibold text-slate-950"
                   >
                     {editing
-                      ? `Edit ${recordLabel}`
-                      : `New ${recordLabel}`}
+                      ? t("Edit {record}", { record: recordLabel })
+                      : t("New {record}", { record: recordLabel })}
                   </h3>
                   {title === "Transactions" && !editing && (
-                    <p className="mt-1 text-sm text-slate-500">Date and currency are filled in for you.</p>
+                    <p className="mt-1 text-sm text-slate-500">{t("Date and currency are filled in for you.")}</p>
                   )}
                 </div>
                 <button
@@ -636,12 +642,12 @@ export function ResourceTable({
                   }}
                   className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
               </div>
               {error && (
                 <p role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
-                  {error}
+                  {t(error)}
                 </p>
               )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -663,7 +669,7 @@ export function ResourceTable({
                           : ""
                     }`}
                   >
-                    {field.label}
+                    {t(field.label)}
                     {field.type === "image" ? (
                       <div className="mt-2">
                         {editing &&
@@ -671,7 +677,7 @@ export function ResourceTable({
                           getStorageUrl(editing[field.name] as string) && (
                             <Image
                               src={getStorageUrl(editing[field.name] as string) ?? ""}
-                              alt={`${field.label} preview`}
+                              alt={t("{field} preview", { field: t(field.label) })}
                               width={64}
                               height={64}
                               unoptimized
@@ -686,7 +692,7 @@ export function ResourceTable({
                           className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:font-medium file:text-orange-800 hover:file:bg-orange-100"
                         />
                         <span className="mt-1 block text-xs font-normal text-slate-500">
-                          PNG, JPG, or WebP; maximum 5 MB.
+                          {t("PNG, JPG, or WebP; maximum 5 MB.")}
                         </span>
                         {editing &&
                           typeof editing[field.name] === "string" &&
@@ -697,7 +703,7 @@ export function ResourceTable({
                               onClick={() => void removeImage(field)}
                               className="mt-2 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
                             >
-                              Remove image
+                              {t("Remove image")}
                             </button>
                           )}
                       </div>
@@ -716,10 +722,10 @@ export function ResourceTable({
                       >
                         <option value="">
                           {optionsLoading
-                            ? "Loading options…"
+                            ? t("Loading options…")
                             : (fieldOptions[field.name] ?? []).length === 0
-                              ? "No records available"
-                              : field.emptyLabel ?? `Choose ${field.label.toLowerCase()}`}
+                              ? t("No records available")
+                              : field.emptyLabel ? t(field.emptyLabel) : t("Choose {field}", { field: t(field.label).toLowerCase() })}
                         </option>
                         {editing &&
                           editing[field.name] !== null &&
@@ -730,12 +736,12 @@ export function ResourceTable({
                               String(editing[field.name]),
                           ) && (
                             <option value={String(editing[field.name])}>
-                              Current value: {String(editing[field.name])}
+                              {t("Current value: {value}", { value: String(editing[field.name]) })}
                             </option>
                           )}
                         {(fieldOptions[field.name] ?? []).map((option) => (
                           <option key={option.value} value={option.value}>
-                            {optionText(option)}
+                            {optionText(option, t)}
                           </option>
                         ))}
                       </select>
@@ -753,7 +759,7 @@ export function ResourceTable({
                           className="size-4 rounded border-slate-300 accent-emerald-700"
                         />
                         <span className="text-xs font-normal text-slate-500">
-                          Enabled
+                          {t("Enabled")}
                         </span>
                       </span>
                     ) : field.type === "textarea" ? (
@@ -761,7 +767,7 @@ export function ResourceTable({
                         key={`${editing?.id ?? "new"}-${field.name}`}
                         name={field.name}
                         required={field.required}
-                        placeholder={field.placeholder}
+                        placeholder={field.placeholder && t(field.placeholder)}
                         defaultValue={String(
                           editing
                             ? fieldValue(editing[field.name], field.type)
@@ -803,7 +809,7 @@ export function ResourceTable({
                           name={field.name}
                           type={field.type ?? "text"}
                           required={field.required}
-                          placeholder={field.placeholder}
+                          placeholder={field.placeholder && t(field.placeholder)}
                           step={field.type === "number" ? "any" : undefined}
                           defaultValue={
                             field.type === "color"
@@ -821,13 +827,13 @@ export function ResourceTable({
                         />
                         {field.type === "color" && (
                           <span className="mt-1 block text-sm font-normal text-slate-500">
-                            Pick a color using the swatch.
+                            {t("Pick a color using the swatch.")}
                           </span>
                         )}
                       </>
                     )}
                     {field.hint && (
-                      <span className="mt-1 block text-xs font-normal text-slate-500">{field.hint}</span>
+                      <span className="mt-1 block text-xs font-normal text-slate-500">{t(field.hint)}</span>
                     )}
                   </label>
                 ))}
@@ -839,12 +845,12 @@ export function ResourceTable({
                   className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {saving
-                    ? "Saving..."
+                    ? t("Saving...")
                     : editing
-                      ? "Save changes"
+                      ? t("Save changes")
                       : title === "Transactions"
-                        ? "Create transaction"
-                        : "Create record"}
+                        ? t("Create transaction")
+                        : t("Create record")}
                 </button>
               </div>
             </form>
@@ -854,7 +860,7 @@ export function ResourceTable({
 
       {loading && rows.length === 0 ? (
         <div role="status" className="space-y-4 p-5">
-          <span className="sr-only">Loading records…</span>
+          <span className="sr-only">{t("Loading records…")}</span>
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="flex items-center gap-4">
               <Skeleton className="h-4 w-8" />
@@ -865,7 +871,7 @@ export function ResourceTable({
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <PandaEmpty title="Nothing here yet" />
+        <PandaEmpty title={t("Nothing here yet")} />
       ) : renderRows ? (
         <CustomRows
           render={renderRows}
@@ -887,10 +893,10 @@ export function ResourceTable({
                   >
                     {column === "id"
                       ? "ID"
-                      : fields.find((field) => field.name === column)?.label ?? column}
+                      : t(fields.find((field) => field.name === column)?.label ?? column)}
                   </th>
                 ))}
-                <th className="px-5 py-3 font-medium">Actions</th>
+                <th className="px-5 py-3 font-medium">{t("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -915,7 +921,7 @@ export function ResourceTable({
                       ) : field?.type === "image" && typeof value === "string" ? (
                           <Image
                             src={getStorageUrl(value) ?? ""}
-                            alt={`${title} image`}
+                            alt={t("{record} image", { record: t(title) })}
                             width={40}
                             height={40}
                             unoptimized
@@ -936,16 +942,16 @@ export function ResourceTable({
                           value !== null &&
                           value !== undefined &&
                           value !== "" ? (
-                          relatedChoice?.label ??
+                          (relatedChoice && t(relatedChoice.label)) ??
                           (fieldOptions[field.name]
                             ? field.type === "select"
                               ? String(value)
                                   .replaceAll("_", " ")
                                   .replace(/\b\w/g, (letter) => letter.toUpperCase())
-                              : "Unavailable"
-                            : "Loading…")
+                              : t("Unavailable")
+                            : t("Loading…"))
                         ) : (
-                          cellValue(field, value)
+                          cellValue(field, value, t)
                         )}
                       </td>
                     );
@@ -956,14 +962,14 @@ export function ResourceTable({
                       onClick={() => openForm(row)}
                       className="mr-3 font-medium text-emerald-700 hover:text-emerald-900"
                     >
-                      Edit
+                      {t("Edit")}
                     </button>
                     <button
                       type="button"
                       onClick={() => void remove(row)}
                       className="font-medium text-red-600 hover:text-red-800"
                     >
-                      Delete
+                      {t("Delete")}
                     </button>
                   </td>
                 </tr>

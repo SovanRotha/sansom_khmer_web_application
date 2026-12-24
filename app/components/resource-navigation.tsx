@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
+
 export type ResourceOption = {
   label: string;
   group: string;
@@ -40,6 +42,7 @@ export function ResourceNavigation({
   collapsed = false,
   onSelect,
 }: ResourceNavigationProps) {
+  const t = useT();
   const dashboardResources = resources.filter(
     (resource) => resource.label === "Dashboard",
   );
@@ -58,7 +61,7 @@ export function ResourceNavigation({
 
 
   return (
-    <nav aria-label="Main navigation" className="space-y-4">
+    <nav aria-label={t("Main navigation")} className="space-y-4">
       {dashboardResources.length > 0 && (
         <div className={collapsed ? "" : "border-b border-slate-100 pb-4"}>
           {dashboardResources.map((resource) => (
@@ -74,12 +77,12 @@ export function ResourceNavigation({
         </div>
       )}
       {groups.map((group) => (
-        <section key={group.name} aria-label={group.name}>
+        <section key={group.name} aria-label={t(group.name)}>
           {collapsed ? (
             <div aria-hidden="true" className="mx-auto mb-4 h-px w-8 bg-slate-200" />
           ) : (
             <p className="mb-2 whitespace-nowrap px-3 text-xs font-bold uppercase tracking-[0.17em] text-slate-400">
-              {group.name}
+              {t(group.name)}
             </p>
           )}
           <div className="space-y-0.5">
@@ -113,12 +116,13 @@ function NavigationButton({
   collapsed: boolean;
   onSelect: (resource: ResourceOption) => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={() => onSelect(resource)}
       aria-current={active ? "page" : undefined}
-      data-sidebar-tip={resource.label}
+      data-sidebar-tip={t(resource.label)}
       className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-1 ${collapsed ? "justify-center" : ""} ${
         active
           ? "bg-orange-50 font-semibold text-orange-800 ring-1 ring-inset ring-orange-100 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-orange-500"
@@ -137,7 +141,7 @@ function NavigationButton({
       >
         <path d={iconPath ?? FALLBACK_PAGE_ICON} />
       </svg>
-      <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{resource.label}</span>
+      <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{t(resource.label)}</span>
     </button>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FALLBACK_PAGE_ICON, pageIcons, type ResourceOption } from "./resource-navigation";
+import { useT } from "@/lib/i18n";
 
 /** The pages people open most, always one tap away at the bottom of a phone. */
 const TABS: { label: string; short: string }[] = [
@@ -27,6 +28,7 @@ function PageIcon({ path, className }: { path: string; className: string }) {
 
 /** Phones and tablets: a bar of the main pages at the bottom, with every other page behind "More". */
 export function MobileNavigation({ groups, activeLabel, onSelect }: { groups: Group[]; activeLabel: string; onSelect: (label: string) => void }) {
+  const t = useT();
   const [moreOpen, setMoreOpen] = useState(false);
   const available = new Set(groups.flatMap((group) => group.resources.map((resource) => resource.label)));
   const tabs = TABS.filter((tab) => available.has(tab.label));
@@ -34,14 +36,14 @@ export function MobileNavigation({ groups, activeLabel, onSelect }: { groups: Gr
 
   return (
     <>
-      <nav aria-label="Main pages" className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/80 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-22px_rgba(15,23,42,0.45)] backdrop-blur-md lg:hidden">
+      <nav aria-label={t("Main pages")} className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/80 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-22px_rgba(15,23,42,0.45)] backdrop-blur-md lg:hidden">
         <div className="mx-auto grid max-w-xl px-1" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
           {tabs.map((tab) => (
-            <TabButton key={tab.label} label={tab.short} name={tab.label} icon={pageIcons[tab.label] ?? FALLBACK_PAGE_ICON} active={activeLabel === tab.label} onPress={() => onSelect(tab.label)} />
+            <TabButton key={tab.label} label={t(tab.short)} name={t(tab.label)} icon={pageIcons[tab.label] ?? FALLBACK_PAGE_ICON} active={activeLabel === tab.label} onPress={() => onSelect(tab.label)} />
           ))}
           <TabButton
-            label="More"
-            name={onTab ? "More pages" : `More pages, now on ${activeLabel}`}
+            label={t("More")}
+            name={onTab ? t("More pages") : t("More pages, now on {page}", { page: t(activeLabel) })}
             icon={MORE_ICON}
             active={!onTab}
             expanded={moreOpen}
@@ -83,6 +85,7 @@ function TabButton({ label, name, icon, active, expanded, onPress }: { label: st
 }
 
 function AllPagesSheet({ groups, activeLabel, onClose, onSelect }: { groups: Group[]; activeLabel: string; onClose: () => void; onSelect: (label: string) => void }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -106,14 +109,14 @@ function AllPagesSheet({ groups, activeLabel, onClose, onSelect }: { groups: Gro
         <span aria-hidden="true" className="mx-auto block h-1.5 w-10 rounded-full bg-slate-200" />
         <div className="mt-3 flex items-center justify-between gap-3">
           <div>
-            <h2 id="all-pages-title" className="text-lg font-semibold tracking-tight text-slate-950">All pages</h2>
-            <p className="text-sm text-slate-500">You are on <b className="font-semibold text-slate-700">{activeLabel}</b></p>
+            <h2 id="all-pages-title" className="text-lg font-semibold tracking-tight text-slate-950">{t("All pages")}</h2>
+            <p className="text-sm text-slate-500">{t("You are on")} <b className="font-semibold text-slate-700">{t(activeLabel)}</b></p>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className={`flex size-11 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 ${focusRing}`}>
+          <button type="button" aria-label={t("Close")} onClick={onClose} className={`flex size-11 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 ${focusRing}`}>
             <PageIcon path="m6 6 12 12M18 6 6 18" className="size-5" />
           </button>
         </div>
-        <nav aria-label="All pages" className="mt-4">
+        <nav aria-label={t("All pages")} className="mt-4">
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {groups.flatMap((group) => group.resources).map((resource) => {
               const active = resource.label === activeLabel;
@@ -128,7 +131,7 @@ function AllPagesSheet({ groups, activeLabel, onClose, onSelect }: { groups: Gro
                     <span className={`flex size-11 items-center justify-center rounded-xl ${active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600"}`}>
                       <PageIcon path={pageIcons[resource.label] ?? FALLBACK_PAGE_ICON} className="size-[22px]" />
                     </span>
-                    <span className={`text-xs leading-tight ${active ? "font-bold text-orange-700" : "font-medium text-slate-700"}`}>{resource.label}</span>
+                    <span className={`text-xs leading-tight ${active ? "font-bold text-orange-700" : "font-medium text-slate-700"}`}>{t(resource.label)}</span>
                   </button>
                 </li>
               );

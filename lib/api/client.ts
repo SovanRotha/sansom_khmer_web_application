@@ -1,4 +1,5 @@
 import { clearPageCache } from "../page-cache";
+import { getLanguage } from "../language";
 import type { ApiValidationErrors } from "./types";
 
 /** The Sansom backend on Railway, used by the live website. */
@@ -82,6 +83,10 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
+  // Lets the server answer in the language the site is shown in, where it can.
+  if (typeof document !== "undefined") {
+    requestHeaders.set("Accept-Language", getLanguage());
+  }
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
   if (isFormData) {

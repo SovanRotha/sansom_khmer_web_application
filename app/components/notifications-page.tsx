@@ -7,6 +7,8 @@ import { Icon, IconTile, type IconName } from "./line-icons";
 import { SkeletonList } from "./motion";
 import { PandaEmpty } from "./panda";
 import { Pagination } from "./pagination";
+import { useT } from "@/lib/i18n";
+import { formatDate as formatDateFor } from "@/lib/language";
 
 const preferenceFields = [
   ["email_enabled", "Email notifications", "Updates by email.", "mail"],
@@ -31,10 +33,11 @@ function notificationIcon(type: string): IconName {
 }
 
 function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return formatDateFor(new Date(value), { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange: (count: number) => void }) {
+  const t = useT();
   const [notifications, setNotifications] = useCachedState<Notification[]>("notifications", []);
   const [preferences, setPreferences] = useCachedState<NotificationPreferences | null>("notifications:preferences", null);
   const [telegramLink, setTelegramLink] = useState<string | null>(null);
@@ -213,16 +216,16 @@ export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange
     <section className="mx-auto max-w-[1100px] space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Notifications</h1>
-          <p className="mt-1 text-sm text-slate-500">You have {unreadCount} unread {unreadCount === 1 ? "notification" : "notifications"}.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">{t("Notifications")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t(unreadCount === 1 ? "You have {count} unread notification." : "You have {count} unread notifications.", { count: unreadCount })}</p>
         </div>
-        <button type="button" onClick={() => void markAllRead()} disabled={busy || unreadCount === 0} className="inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-surface px-4 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"><Icon name="checks" />Read all</button>
+        <button type="button" onClick={() => void markAllRead()} disabled={busy || unreadCount === 0} className="inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-surface px-4 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"><Icon name="checks" />{t("Read all")}</button>
       </header>
 
-      {error && <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{t(error)}</p>}
 
       <div className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
-        {loading && notifications.length === 0 ? <SkeletonList rows={4} label="Loading notifications" /> : notifications.length === 0 ? <PandaEmpty happy title="You’re all caught up" className="p-10">New updates will show up here.</PandaEmpty> : (
+        {loading && notifications.length === 0 ? <SkeletonList rows={4} label={t("Loading notifications")} /> : notifications.length === 0 ? <PandaEmpty happy title={t("You’re all caught up")} className="p-10">{t("New updates will show up here.")}</PandaEmpty> : (
           <ul aria-busy={loading} className={`divide-y divide-slate-100 transition-opacity ${loading ? "opacity-50" : ""}`}>
             {notifications.map((item) => (
               <li key={item.id} className={`flex gap-4 p-5 ${item.read_at ? "" : "bg-orange-50/40"}`}>
@@ -235,34 +238,34 @@ export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">{item.message}</p>
                 </div>
                 <div className="flex shrink-0 items-start gap-2">
-                  {!item.read_at && <button type="button" onClick={() => void markRead(item)} disabled={busy} aria-label={`Mark ${item.title} as read`} title="Mark as read" className="flex size-8 items-center justify-center rounded-md text-orange-700 hover:bg-orange-50 hover:text-orange-900 disabled:opacity-50"><Icon name="check" /></button>}
-                  <button type="button" onClick={() => void remove(item)} disabled={busy} aria-label={`Delete ${item.title}`} title="Delete" className="flex size-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"><Icon name="trash" /></button>
+                  {!item.read_at && <button type="button" onClick={() => void markRead(item)} disabled={busy} aria-label={t("Mark {title} as read", { title: item.title })} title={t("Mark as read")} className="flex size-8 items-center justify-center rounded-md text-orange-700 hover:bg-orange-50 hover:text-orange-900 disabled:opacity-50"><Icon name="check" /></button>}
+                  <button type="button" onClick={() => void remove(item)} disabled={busy} aria-label={t("Delete {name}", { name: item.title })} title={t("Delete")} className="flex size-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"><Icon name="trash" /></button>
                 </div>
               </li>
             ))}
           </ul>
         )}
-        <Pagination page={page} total={total} label="notifications" onChange={showPage} className="sm:px-5" />
+        <Pagination page={page} total={total} label={t("notifications")} onChange={showPage} className="sm:px-5" />
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6">
-        <div className="mb-4"><h2 className="text-lg font-semibold text-slate-900">Notification preferences</h2></div>
-        {preferences ? <div className="divide-y divide-slate-100">{preferenceFields.map(([key, title, description, icon]) => <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-4"><IconTile name={icon} /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-800">{title}</span><span className="mt-1 block text-xs text-slate-500">{description}</span></span><input type="checkbox" checked={preferences[key]} onChange={(event) => void updatePreference(key, event.target.checked)} className="size-4 accent-orange-600" /></label>)}</div> : <p className="text-sm text-slate-500">Loading preferences…</p>}
+        <div className="mb-4"><h2 className="text-lg font-semibold text-slate-900">{t("Notification preferences")}</h2></div>
+        {preferences ? <div className="divide-y divide-slate-100">{preferenceFields.map(([key, title, description, icon]) => <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-4"><IconTile name={icon} /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-800">{t(title)}</span><span className="mt-1 block text-xs text-slate-500">{t(description)}</span></span><input type="checkbox" checked={preferences[key]} onChange={(event) => void updatePreference(key, event.target.checked)} className="size-4 accent-orange-600" /></label>)}</div> : <p className="text-sm text-slate-500">{t("Loading preferences…")}</p>}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><IconTile name="send" className="bg-sky-50 text-sky-600" />Telegram alerts</h2>
-            <p className="mt-1 text-sm text-slate-500">{preferences?.telegram_linked ? "Connected. Alerts go to your chat." : "Get alerts in a private chat."}</p>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><IconTile name="send" className="bg-sky-50 text-sky-600" />{t("Telegram alerts")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{preferences?.telegram_linked ? t("Connected. Alerts go to your chat.") : t("Get alerts in a private chat.")}</p>
           </div>
           {preferences?.telegram_linked ? (
-            <button type="button" onClick={() => void disconnectTelegram()} disabled={busy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Disconnect</button>
+            <button type="button" onClick={() => void disconnectTelegram()} disabled={busy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{t("Disconnect")}</button>
           ) : (
-            <button type="button" onClick={() => void connectTelegram()} className="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700">Connect Telegram</button>
+            <button type="button" onClick={() => void connectTelegram()} className="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700">{t("Connect Telegram")}</button>
           )}
         </div>
-        {telegramLink && <a href={telegramLink} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100">Open Telegram and tap Start</a>}
+        {telegramLink && <a href={telegramLink} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100">{t("Open Telegram and tap Start")}</a>}
       </section>
     </section>
   );

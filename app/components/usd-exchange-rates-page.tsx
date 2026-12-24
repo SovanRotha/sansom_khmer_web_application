@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, exchangeRatesApi, type CurrencyConversion, type UsdCurrencyRate } from "@/lib/api";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
+import { useT } from "@/lib/i18n";
+import { formatDate } from "@/lib/language";
 
 function formatRate(value: number, places = 8) {
   return new Intl.NumberFormat(undefined, { maximumSignificantDigits: places }).format(value);
@@ -13,15 +15,15 @@ function formatUpdatedAt(value: string | null) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Phnom_Penh" }).format(date);
+  return formatDate(date, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Phnom_Penh" });
 }
 
 function formatLiveTime(value: Date) {
-  return new Intl.DateTimeFormat(undefined, {
+  return formatDate(value, {
     dateStyle: "medium",
     timeStyle: "medium",
     timeZone: "Asia/Phnom_Penh",
-  }).format(value);
+  });
 }
 
 function currencyName(currency: UsdCurrencyRate) {
@@ -78,6 +80,7 @@ function currencyFlag(code: string) {
 }
 
 export function UsdExchangeRatesPage() {
+  const t = useT();
   const [rates, setRates] = useCachedState<UsdCurrencyRate[]>("rates", []);
   const [updatedAt, setUpdatedAt] = useCachedState<string | null>("rates:updated-at", null);
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
@@ -155,57 +158,57 @@ export function UsdExchangeRatesPage() {
     <section className="mx-auto max-w-[1400px] space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">Currency comparison</h1>
-          <p className="mt-1 text-sm text-slate-500">Live rates for any currency.</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">{t("Currency comparison")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t("Live rates for any currency.")}</p>
         </div>
         <button type="button" onClick={refreshRates} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-60">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`size-4 ${loading ? "animate-spin" : ""}`}><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" /></svg>
-          {loading ? "Updating rates…" : "Refresh rates"}
+          {loading ? t("Updating rates…") : t("Refresh rates")}
         </button>
       </header>
 
-      <div role="tablist" aria-label="Currency tools" className="grid max-w-lg grid-cols-2 rounded-2xl bg-slate-200/80 p-1.5">
-        <button type="button" role="tab" aria-selected={activeTab === "convert"} onClick={() => setActiveTab("convert")} className={`rounded-xl px-5 py-3 text-sm font-semibold transition ${activeTab === "convert" ? "bg-orange-500 text-white shadow-sm hover:bg-orange-600" : "text-slate-600 hover:bg-surface/70"}`}>Convert</button>
-        <button type="button" role="tab" aria-selected={activeTab === "compare"} onClick={() => setActiveTab("compare")} className={`rounded-xl px-5 py-3 text-sm font-semibold transition ${activeTab === "compare" ? "bg-orange-500 text-white shadow-sm hover:bg-orange-600" : "text-slate-600 hover:bg-surface/70"}`}>Compare rates</button>
+      <div role="tablist" aria-label={t("Currency tools")} className="grid max-w-lg grid-cols-2 rounded-2xl bg-slate-200/80 p-1.5">
+        <button type="button" role="tab" aria-selected={activeTab === "convert"} onClick={() => setActiveTab("convert")} className={`rounded-xl px-5 py-3 text-sm font-semibold transition ${activeTab === "convert" ? "bg-orange-500 text-white shadow-sm hover:bg-orange-600" : "text-slate-600 hover:bg-surface/70"}`}>{t("Convert")}</button>
+        <button type="button" role="tab" aria-selected={activeTab === "compare"} onClick={() => setActiveTab("compare")} className={`rounded-xl px-5 py-3 text-sm font-semibold transition ${activeTab === "compare" ? "bg-orange-500 text-white shadow-sm hover:bg-orange-600" : "text-slate-600 hover:bg-surface/70"}`}>{t("Compare rates")}</button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 to-surface p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Currencies</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">{t("Currencies")}</p>
           <p className="mt-2 text-2xl font-semibold text-slate-950">{rates.length}</p>
-          <p className="mt-1 text-xs text-slate-500">Available now</p>
+          <p className="mt-1 text-xs text-slate-500">{t("Available now")}</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-surface p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current time · Cambodia</p>
-          <p className="mt-2 text-lg font-semibold tabular-nums text-slate-950">{currentTime ? formatLiveTime(currentTime) : "Starting live clock…"}</p>
-          <p className="mt-1 text-xs text-slate-500">Rates updated {formattedUpdatedAt ?? (loading ? "when available" : "when refreshed")} · FastForex</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("Current time · Cambodia")}</p>
+          <p className="mt-2 text-lg font-semibold tabular-nums text-slate-950">{currentTime ? formatLiveTime(currentTime) : t("Starting live clock…")}</p>
+          <p className="mt-1 text-xs text-slate-500">{t("Rates updated {when}", { when: formattedUpdatedAt ?? (loading ? t("when available") : t("when refreshed")) })} · FastForex</p>
         </div>
       </div>
 
-      {error && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+      {error && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{t(error)}</div>}
 
       {activeTab === "convert" ? <section className="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-br from-surface via-surface to-orange-50 shadow-xl shadow-black/5">
         <div className="border-b border-orange-100 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-100 px-5 py-6 text-slate-950 sm:px-8">
-          <h2 className="text-xl font-semibold sm:text-2xl">Convert currencies</h2>
+          <h2 className="text-xl font-semibold sm:text-2xl">{t("Convert currencies")}</h2>
         </div>
         <div className="space-y-5 p-5 sm:p-8">
           <div className="grid items-center gap-3 lg:grid-cols-[1fr_auto_1fr]">
             <div className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-5">
-              <label htmlFor="convert-from" className="text-xs font-semibold uppercase tracking-wide text-slate-400">You send</label>
+              <label htmlFor="convert-from" className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("You send")}</label>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <select id="convert-from" value={fromCode} onChange={(event) => { setFromCode(event.target.value); setConversion(null); }} disabled={rates.length === 0} className="min-w-32 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-semibold text-slate-900 outline-none focus:border-orange-300 focus:ring-2 focus:ring-orange-100">
                   {rates.map((currency) => <option key={currency.code} value={currency.code}>{currencyFlag(currency.code)} {currency.code}</option>)}
                 </select>
-                <input aria-label="Amount to convert" type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setConversion(null); }} className="w-full min-w-24 flex-1 border-0 bg-transparent text-right text-3xl font-semibold tabular-nums text-slate-950 outline-none placeholder:text-slate-300 sm:w-36" />
+                <input aria-label={t("Amount to convert")} type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setConversion(null); }} className="w-full min-w-24 flex-1 border-0 bg-transparent text-right text-3xl font-semibold tabular-nums text-slate-950 outline-none placeholder:text-slate-300 sm:w-36" />
               </div>
             </div>
 
-            <button type="button" onClick={() => { setFromCode(toCode); setToCode(fromCode); setConversion(null); }} aria-label="Swap currencies" className="mx-auto -my-1 flex size-12 items-center justify-center rounded-full border-4 border-surface bg-orange-50 text-orange-700 shadow-sm transition hover:rotate-180 hover:bg-orange-100 lg:my-0">
+            <button type="button" onClick={() => { setFromCode(toCode); setToCode(fromCode); setConversion(null); }} aria-label={t("Swap currencies")} className="mx-auto -my-1 flex size-12 items-center justify-center rounded-full border-4 border-surface bg-orange-50 text-orange-700 shadow-sm transition hover:rotate-180 hover:bg-orange-100 lg:my-0">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5"><path d="m7 7 3-3 3 3M10 4v11a4 4 0 0 0 4 4h3" /><path d="m17 17-3 3 3 3" transform="translate(0 -2)" /></svg>
             </button>
 
             <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 shadow-sm sm:p-5">
-              <label htmlFor="convert-to" className="text-xs font-semibold uppercase tracking-wide text-orange-700">They receive</label>
+              <label htmlFor="convert-to" className="text-xs font-semibold uppercase tracking-wide text-orange-700">{t("They receive")}</label>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <select id="convert-to" value={toCode} onChange={(event) => { setToCode(event.target.value); setConversion(null); }} disabled={rates.length === 0} className="min-w-32 flex-1 rounded-xl border border-orange-200 bg-surface px-3 py-3 text-sm font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-orange-200">
                   {rates.map((currency) => <option key={currency.code} value={currency.code}>{currencyFlag(currency.code)} {currency.code}</option>)}
@@ -216,32 +219,32 @@ export function UsdExchangeRatesPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100/80 px-4 py-3">
-            <p className="text-sm font-medium text-slate-700">{conversionRate === null ? "Enter an amount, then convert" : `1 ${fromCode} = ${formatRate(conversionRate)} ${toCode}`}</p>
-            <p className="text-xs text-slate-500">Mid-market rate</p>
+            <p className="text-sm font-medium text-slate-700">{conversionRate === null ? t("Enter an amount, then convert") : `1 ${fromCode} = ${formatRate(conversionRate)} ${toCode}`}</p>
+            <p className="text-xs text-slate-500">{t("Mid-market rate")}</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-xl text-xs leading-5 text-slate-400">For reference. Banks may charge fees.</p>
+            <p className="max-w-xl text-xs leading-5 text-slate-400">{t("For reference. Banks may charge fees.")}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void convertAmount()} disabled={converting || rates.length === 0} className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-60">{converting ? "Converting…" : "Convert amount"}</button>
-              <button type="button" onClick={() => setActiveTab("compare")} className="rounded-xl border border-slate-200 bg-surface px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50">Compare all currencies</button>
+              <button type="button" onClick={() => void convertAmount()} disabled={converting || rates.length === 0} className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-60">{converting ? t("Converting…") : t("Convert amount")}</button>
+              <button type="button" onClick={() => setActiveTab("compare")} className="rounded-xl border border-slate-200 bg-surface px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50">{t("Compare all currencies")}</button>
             </div>
           </div>
         </div>
       </section> : <section className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:px-6">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">{baseCurrency ? `Compared with ${baseCurrency.code}` : "Currency comparison"}</h2>
-            <p className="mt-1 text-xs text-slate-500">May differ from your bank.</p>
+            <h2 className="text-base font-semibold text-slate-900">{baseCurrency ? t("Compared with {code}", { code: baseCurrency.code }) : t("Currency comparison")}</h2>
+            <p className="mt-1 text-xs text-slate-500">{t("May differ from your bank.")}</p>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
-            <label className="sr-only" htmlFor="currency-base-select">Compare from currency</label>
+            <label className="sr-only" htmlFor="currency-base-select">{t("Compare from currency")}</label>
             <select id="currency-base-select" value={baseCurrency?.code ?? baseCode} onChange={(event) => setBaseCode(event.target.value)} disabled={rates.length === 0} className="min-w-36 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-orange-300 focus:bg-surface focus:ring-2 focus:ring-orange-100">
               {rates.map((currency) => <option key={currency.code} value={currency.code}>{currencyFlag(currency.code)} {currency.code} · {currencyName(currency)}</option>)}
             </select>
             <label className="relative block min-w-0 flex-1 sm:w-64 sm:flex-none">
-              <span className="sr-only">Search currencies</span>
+              <span className="sr-only">{t("Search currencies")}</span>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4 4" /></svg>
-              <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search currency" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-surface focus:ring-2 focus:ring-orange-100" />
+              <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={t("Search currency")} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-surface focus:ring-2 focus:ring-orange-100" />
             </label>
           </div>
         </div>
@@ -249,7 +252,7 @@ export function UsdExchangeRatesPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left">
             <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-              <tr><th className="px-6 py-3">Currency</th><th className="px-6 py-3">1 {baseCurrency?.code ?? baseCode} equals</th><th className="px-6 py-3">1 unit equals {baseCurrency?.code ?? baseCode}</th><th className="px-6 py-3">Status</th></tr>
+              <tr><th className="px-6 py-3">{t("Currency")}</th><th className="px-6 py-3">{t("1 {code} equals", { code: baseCurrency?.code ?? baseCode })}</th><th className="px-6 py-3">{t("1 unit equals {code}", { code: baseCurrency?.code ?? baseCode })}</th><th className="px-6 py-3">{t("Status")}</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && rates.length === 0 ? Array.from({ length: 5 }, (_, index) => <tr key={index}><td colSpan={4} className="px-6 py-5"><span className="block h-4 animate-pulse rounded bg-slate-100" /></td></tr>) : pageRates.map((currency) => {
@@ -257,17 +260,17 @@ export function UsdExchangeRatesPage() {
                 const rate = isBaseCurrency ? 1 : currency.rate !== null && baseUsdRate !== null && baseUsdRate > 0 ? currency.rate / baseUsdRate : null;
                 const inverse = rate && rate > 0 ? 1 / rate : null;
                 return <tr key={currency.code} className={`transition hover:bg-orange-50/30 ${isBaseCurrency ? "bg-orange-50/40" : ""}`}>
-                  <td className="px-6 py-4"><div className="flex items-center gap-3"><span aria-hidden="true" className={`flex size-10 items-center justify-center rounded-xl text-xl ${isBaseCurrency ? "bg-orange-100" : "bg-slate-100"}`}>{currencyFlag(currency.code)}</span><span><span className="block text-sm font-semibold text-slate-900">{currency.code}{isBaseCurrency && <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-orange-700">Base</span>}</span><span className="mt-0.5 block text-xs text-slate-500">{currencyName(currency)}</span></span></div></td>
+                  <td className="px-6 py-4"><div className="flex items-center gap-3"><span aria-hidden="true" className={`flex size-10 items-center justify-center rounded-xl text-xl ${isBaseCurrency ? "bg-orange-100" : "bg-slate-100"}`}>{currencyFlag(currency.code)}</span><span><span className="block text-sm font-semibold text-slate-900">{currency.code}{isBaseCurrency && <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-orange-700">{t("Base")}</span>}</span><span className="mt-0.5 block text-xs text-slate-500">{currencyName(currency)}</span></span></div></td>
                   <td className="px-6 py-4"><span className="text-sm font-semibold tabular-nums text-slate-900">{rate === null ? "—" : `${currencySymbol(currency)} ${formatRate(rate)}`}</span><span className="ml-1 text-xs text-slate-400">{currency.code}</span></td>
                   <td className="px-6 py-4"><span className="text-sm tabular-nums text-slate-700">{inverse === null ? "—" : `${baseCurrency ? currencySymbol(baseCurrency) : "$"} ${formatRate(inverse)}`}</span><span className="ml-1 text-xs text-slate-400">{baseCurrency?.code ?? baseCode}</span></td>
-                  <td className="px-6 py-4">{rate === null ? <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">Unavailable</span> : <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700"><span className="size-1.5 rounded-full bg-emerald-500" />Available</span>}</td>
+                  <td className="px-6 py-4">{rate === null ? <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">{t("Unavailable")}</span> : <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700"><span className="size-1.5 rounded-full bg-emerald-500" />{t("Available")}</span>}</td>
                 </tr>;
               })}
-              {!loading && visibleRates.length === 0 && <tr><td colSpan={4} className="px-6 py-12 text-center text-sm text-slate-500">{rates.length ? "No currencies match your search." : "No active currencies found. Add currencies in Currencies & rates to see them here."}</td></tr>}
+              {!loading && visibleRates.length === 0 && <tr><td colSpan={4} className="px-6 py-12 text-center text-sm text-slate-500">{rates.length ? t("No currencies match your search.") : t("No active currencies found. Add currencies in Currencies & rates to see them here.")}</td></tr>}
             </tbody>
           </table>
         </div>
-        <Pagination page={page} total={visibleRates.length} label="currencies" onChange={setPage} className="sm:px-6" />
+        <Pagination page={page} total={visibleRates.length} label={t("currencies")} onChange={setPage} className="sm:px-6" />
       </section>}
     </section>
   );

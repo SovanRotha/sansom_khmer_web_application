@@ -51,8 +51,11 @@ import type {
   ResourceRow,
 } from "./resource-table";
 import { PandaFace } from "./panda";
+import { LanguageToggle } from "./language-toggle";
+import { adoptSavedLanguage, translateNow } from "@/lib/language";
 import type { ResourceOption } from "./resource-navigation";
 import type { ResourceApi } from "@/lib/api/resource";
+import { useT } from "@/lib/i18n";
 
 type ResourceDefinition = ResourceOption & {
   fields: ResourceField[];
@@ -154,7 +157,7 @@ const accountOptions = makeOptionsLoader(
 );
 const categoryOptions = makeOptionsLoader(
   transactionCategoriesApi.list,
-  (category) => `${category.name} · ${category.type}`,
+  (category) => `${category.is_system ? translateNow(category.name) : category.name} · ${translateNow(category.type === "income" ? "Income" : "Expense")}`,
   true,
   (category) => ({ name: category.name, type: category.type }),
 );
@@ -694,6 +697,7 @@ const resourcesWithoutAi = resources.filter(({ aiPage, aiInsightsPage }) => !aiP
 function PublicView({ intro, children, className = "" }: { intro?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <main className={`relative min-h-screen overflow-hidden bg-slate-50 px-4 py-10 sm:py-14 ${className}`}>
+      <LanguageToggle className="absolute right-4 top-4 z-10" />
       {/* Soft warm glows behind the page. */}
       <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 size-[30rem] rounded-full bg-orange-200/50 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-amber-200/50 blur-3xl" />
@@ -706,6 +710,7 @@ function PublicView({ intro, children, className = "" }: { intro?: ReactNode; ch
 }
 
 export function Dashboard({ intro }: { intro?: ReactNode }) {
+  const t = useT();
   const [user, setUser] = useState<User | null>(null);
   // Starts true on the server and in the browser so both render the same HTML.
   const [checkingSession, setCheckingSession] = useState(true);
@@ -722,13 +727,16 @@ export function Dashboard({ intro }: { intro?: ReactNode }) {
       .finally(() => setCheckingSession(false));
   }, [maintenance]);
 
+  // A new browser takes the language from the person's settings once they sign in.
+  useEffect(() => adoptSavedLanguage(user?.settings?.language), [user]);
+
   if (checkingSession) {
     // A browser that has signed in before waits for its dashboard; everyone else, search engines too, sees the welcome page.
     return (
       <>
         <div role="status" className="session-wait min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
           <PandaFace className="panda-float size-20" />
-          <p className="text-sm text-slate-500">Loading your money…</p>
+          <p className="text-sm text-slate-500">{t("Loading your money…")}</p>
         </div>
         <PublicView intro={intro} className="session-check">
           <div aria-hidden="true" className="mx-auto h-[30rem] w-full max-w-md rounded-3xl border border-slate-200 bg-surface shadow-xl shadow-slate-200/50" />
@@ -741,7 +749,7 @@ export function Dashboard({ intro }: { intro?: ReactNode }) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
         <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 text-center shadow-xl shadow-black/5">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">We’ll be right back</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">{t("We’ll be right back")}</h1>
           <p className="mt-2 whitespace-pre-line text-slate-600">{appStatus.maintenance_message}</p>
         </section>
       </main>

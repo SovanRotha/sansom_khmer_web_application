@@ -17,6 +17,7 @@ import { GoalCards } from "./goal-cards";
 import { QuickAdd, type TransactionType } from "./quick-add";
 import { ImportDialog, isImportFile } from "./import-dialog";
 import { ThemeToggle } from "./theme-toggle";
+import { LanguageToggle } from "./language-toggle";
 import { UserAvatar } from "./user-avatar";
 import { ConfettiBurst, PandaFace, PandaPeek } from "./panda";
 import { BrandMark } from "./brand-mark";
@@ -27,6 +28,7 @@ import {
   type ResourceActions,
   type ResourceField,
 } from "./resource-table";
+import { useT } from "@/lib/i18n";
 
 type ResourceDefinition = ResourceOption &
   {
@@ -76,6 +78,7 @@ function ResourceWorkspace({
   onAddTransaction: () => void;
   onMoveMoney: (type: TransactionType, accountId: number) => void;
 }) {
+  const t = useT();
   const [activeLabel, setActiveLabel] = useCachedState(
     `tab:${pageLabel}`,
     resources.find((resource) => resource.label === pageLabel)?.label ?? resources[0].label,
@@ -94,17 +97,17 @@ function ResourceWorkspace({
     <section className="mx-auto max-w-[1500px]">
       <header className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
-          {pageLabel}
+          {t(pageLabel)}
         </h1>
         {activeResource.description && (
-          <p className="mt-1 text-sm text-slate-500">{activeResource.description}</p>
+          <p className="mt-1 text-sm text-slate-500">{t(activeResource.description)}</p>
         )}
       </header>
 
       {resources.length > 1 && (
         <div
           role="tablist"
-          aria-label={`${pageLabel} sections`}
+          aria-label={t("{page} sections", { page: t(pageLabel) })}
           className="mb-5 flex gap-2 overflow-x-auto border-b border-slate-200 pb-2"
         >
           {resources.map((resource) => (
@@ -122,7 +125,7 @@ function ResourceWorkspace({
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
               }`}
             >
-              {resource.label}
+              {t(resource.label)}
             </button>
           ))}
         </div>
@@ -177,6 +180,7 @@ export function AuthenticatedDashboard({
   onLogout,
   onUserUpdated,
 }: AuthenticatedDashboardProps) {
+  const t = useT();
   const [activePageLabel, setActivePageLabel] = useState(
     resources[0].pageLabel,
   );
@@ -408,10 +412,10 @@ export function AuthenticatedDashboard({
                 <BrandMark className="size-10 rounded-xl shadow-sm shadow-black/20" />
                 <span className={sidebarCollapsed ? "sr-only" : "whitespace-nowrap"}>
                   <span className="block text-sm font-bold tracking-tight text-slate-950">
-                    Sansom
+                    {t("Sansom")}
                   </span>
                   <span className="mt-0.5 block text-xs text-slate-500">
-                    Personal finance
+                    {t("Personal finance")}
                   </span>
                 </span>
                 <button
@@ -419,9 +423,9 @@ export function AuthenticatedDashboard({
                   onClick={toggleSidebar}
                   aria-expanded={!sidebarCollapsed}
                   aria-controls="workspace-sidebar"
-                  aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  data-sidebar-tip="Expand sidebar"
-                  title={sidebarCollapsed ? undefined : "Collapse sidebar"}
+                  aria-label={sidebarCollapsed ? t("Expand sidebar") : t("Collapse sidebar")}
+                  data-sidebar-tip={t("Expand sidebar")}
+                  title={sidebarCollapsed ? undefined : t("Collapse sidebar")}
                   className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${sidebarCollapsed ? "" : "-mr-2 ml-auto"}`}
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
@@ -445,7 +449,7 @@ export function AuthenticatedDashboard({
             <div className="shrink-0 space-y-2 border-t border-slate-200 bg-slate-50 p-3">
               {logoutError && (
                 <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
-                  {logoutError}
+                  {t(logoutError)}
                 </p>
               )}
               <div className="relative">
@@ -453,8 +457,8 @@ export function AuthenticatedDashboard({
               <button
                 type="button"
                 onClick={() => setAccountOpen(true)}
-                aria-label="Open account settings"
-                data-sidebar-tip="Account settings"
+                aria-label={t("Open account settings")}
+                data-sidebar-tip={t("Account settings")}
                 className={`flex w-full items-center gap-2.5 overflow-hidden rounded-xl border border-slate-200/90 bg-surface text-left ${sidebarCollapsed ? "justify-center p-1.5" : "p-2.5"} shadow-sm shadow-black/5 transition hover:border-orange-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-1`}
               >
                 <UserAvatar
@@ -468,7 +472,7 @@ export function AuthenticatedDashboard({
                     {user.name}
                   </span>
                   <span className="mt-0.5 block truncate text-sm text-slate-500">
-                    Personal account
+                    {t("Personal account")}
                   </span>
                 </span>
                 <svg
@@ -487,7 +491,7 @@ export function AuthenticatedDashboard({
               <button
                 type="button"
                 onClick={() => void logout()}
-                data-sidebar-tip="Sign out"
+                data-sidebar-tip={t("Sign out")}
                 className={`flex min-h-9 w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-1 ${sidebarCollapsed ? "justify-center" : ""}`}
               >
                 <svg
@@ -501,7 +505,7 @@ export function AuthenticatedDashboard({
                   <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
                   <path d="M14 8l4 4-4 4M8 12h10" />
                 </svg>
-                <span className={sidebarCollapsed ? "sr-only" : ""}>Sign out</span>
+                <span className={sidebarCollapsed ? "sr-only" : ""}>{t("Sign out")}</span>
               </button>
             </div>
           </aside>
@@ -527,10 +531,10 @@ export function AuthenticatedDashboard({
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.17em] text-orange-700">
                     <span className="size-1.5 rounded-full bg-orange-500" />
-                    {activePage.pageGroup}
+                    {t(activePage.pageGroup)}
                   </p>
                   <p className="mt-0.5 truncate text-lg font-semibold tracking-tight text-slate-950 lg:text-xl">
-                    {activePage.pageLabel}
+                    {t(activePage.pageLabel)}
                   </p>
                 </div>
               </div>
@@ -538,22 +542,23 @@ export function AuthenticatedDashboard({
                 <button
                   type="button"
                   onClick={openQuickAdd}
-                  aria-label="Add transaction"
+                  aria-label={t("Add transaction")}
                   aria-keyshortcuts="N"
-                  title="Add transaction (press N)"
+                  title={t("Add transaction (press N)")}
                   className="flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-500 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 sm:px-3.5"
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="size-5 sm:size-4">
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  <span className="hidden whitespace-nowrap sm:inline">Add transaction</span>
+                  <span className="hidden whitespace-nowrap sm:inline">{t("Add transaction")}</span>
                 </button>
+                <LanguageToggle />
                 <ThemeToggle />
                 <button
                   type="button"
                   onClick={() => setActivePageLabel("Notifications")}
-                  aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
-                  title="Notifications"
+                  aria-label={unreadCount ? t("Notifications, {count} unread", { count: unreadCount }) : t("Notifications")}
+                  title={t("Notifications")}
                   className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-surface text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
@@ -565,7 +570,7 @@ export function AuthenticatedDashboard({
                 <button
                   type="button"
                   onClick={() => setAccountOpen(true)}
-                  aria-label="Open account settings"
+                  aria-label={t("Open account settings")}
                   className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
                 >
                   <UserAvatar
@@ -578,13 +583,13 @@ export function AuthenticatedDashboard({
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  aria-label="Sign out"
+                  aria-label={t("Sign out")}
                   className="flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 px-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:px-3"
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5 sm:hidden">
                     <path d="M10 4.5H5.5v15H10M14.5 8l4 4-4 4M18 12H9.5" />
                   </svg>
-                  <span className="hidden sm:inline">Sign out</span>
+                  <span className="hidden sm:inline">{t("Sign out")}</span>
                 </button>
                 </div>
               </div>
@@ -602,7 +607,7 @@ export function AuthenticatedDashboard({
                   role="alert"
                   className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700 lg:hidden"
                 >
-                  {logoutError}
+                  {t(logoutError)}
                 </p>
               )}
 
@@ -655,7 +660,7 @@ export function AuthenticatedDashboard({
             // The newest are listed first.
             forgetListPage("rows:Transactions");
             setDataVersion((version) => version + 1);
-            setToast({ text: `Added ${summary}`, transactionId: transaction.id, celebrate: true });
+            setToast({ text: t("Added {summary}", { summary }), transactionId: transaction.id, celebrate: true });
           }}
           onOpenAccounts={() => {
             setQuickAddOpen(false);
@@ -671,15 +676,15 @@ export function AuthenticatedDashboard({
             setUpload(null);
             forgetListPage("rows:Transactions");
             setDataVersion((version) => version + 1);
-            setToast({ text: `Added ${count} transaction${count === 1 ? "" : "s"} from your upload`, celebrate: true });
+            setToast({ text: t(count === 1 ? "Added {count} transaction from your upload" : "Added {count} transactions from your upload", { count }), celebrate: true });
           }}
         />
       )}
       {fileOverPage && (
         <div aria-hidden="true" className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-3xl border-2 border-dashed border-orange-400 bg-orange-50/85 backdrop-blur-sm">
           <div className="text-center">
-            <p className="text-lg font-semibold text-orange-900">Drop to upload</p>
-            <p className="mt-1 text-sm text-orange-800">A receipt photo, or a CSV or TXT bank statement</p>
+            <p className="text-lg font-semibold text-orange-900">{t("Drop to upload")}</p>
+            <p className="mt-1 text-sm text-orange-800">{t("A receipt photo, or a CSV or TXT bank statement")}</p>
           </div>
         </div>
       )}
@@ -692,14 +697,14 @@ export function AuthenticatedDashboard({
                 <PandaFace happy className="size-8 shrink-0" />
               </>
             )}
-            <span className="min-w-0 truncate">{toast.text}</span>
+            <span className="min-w-0 truncate">{t(toast.text)}</span>
             {toast.transactionId !== undefined && (
               <button
                 type="button"
                 onClick={() => void undoAdd(toast.transactionId!)}
                 className="shrink-0 rounded-lg px-2.5 py-1 font-semibold underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
               >
-                Undo
+                {t("Undo")}
               </button>
             )}
           </div>

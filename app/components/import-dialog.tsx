@@ -11,6 +11,8 @@ import { joinDateTime, TimeInput } from "./date-time-field";
 import { ImportCategoryField } from "./import-category-field";
 import { PAGE_SIZE, Pagination, usePagination } from "./pagination";
 import type { ResourceChoice } from "./resource-table";
+import { useT } from "@/lib/i18n";
+import { translateNow } from "@/lib/language";
 
 /** The files the backend can read: receipts as pictures, and bank statements as CSV or text. */
 export const IMPORT_ACCEPT = ".csv,.txt,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,text/csv,text/plain";
@@ -56,6 +58,7 @@ export function ImportDialog({
   onClose: () => void;
   onRecorded: (count: number) => void;
 }) {
+  const t = useT();
   const [accounts, setAccounts] = useState<ResourceChoice[] | null>(null);
   const [categories, setCategories] = useState<ResourceChoice[]>([]);
   const [account, setAccount] = useState("");
@@ -87,7 +90,7 @@ export function ImportDialog({
         setAccounts(choices);
         setCategories(categoryList.map((category) => ({
           value: category.id,
-          label: `${category.name} · ${category.type}`,
+          label: `${category.is_system ? translateNow(category.name) : category.name} · ${translateNow(category.type === "income" ? "Income" : "Expense")}`,
           metadata: { name: category.name, type: category.type },
         })));
         const last = readLastAccount();
@@ -191,21 +194,21 @@ export function ImportDialog({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4" onKeyDown={(event) => event.key === "Escape" && close()}>
-      <button type="button" aria-label="Close upload" disabled={busy} onClick={close} className="absolute inset-0 bg-black/50" />
+      <button type="button" aria-label={t("Close upload")} disabled={busy} onClick={close} className="absolute inset-0 bg-black/50" />
       <section role="dialog" aria-modal="true" aria-labelledby="import-title" className="relative z-10 max-h-[calc(100dvh-1rem)] w-full max-w-5xl overflow-y-auto rounded-2xl bg-surface p-4 shadow-2xl sm:max-h-[92vh] sm:p-7">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 id="import-title" className="text-lg font-bold text-slate-950 sm:text-xl">Upload a receipt or statement</h3>
-            <p className="mt-1 text-sm text-slate-600">Sansom reads it for you. Check what it found before anything is recorded.</p>
+            <h3 id="import-title" className="text-lg font-bold text-slate-950 sm:text-xl">{t("Upload a receipt or statement")}</h3>
+            <p className="mt-1 text-sm text-slate-600">{t("Sansom reads it for you. Check what it found before anything is recorded.")}</p>
           </div>
-          <button type="button" disabled={busy} onClick={close} className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Close</button>
+          <button type="button" disabled={busy} onClick={close} className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">{t("Close")}</button>
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="text-sm font-semibold text-slate-700">
-            Account
+            {t("Account")}
             <select value={account} onChange={(event) => changeAccount(event.target.value)} disabled={busy || accounts === null} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-surface px-3 py-2.5 font-normal">
-              <option value="">{accounts === null ? "Loading accounts…" : accounts.length ? "Choose account" : "Add an account first"}</option>
+              <option value="">{accounts === null ? t("Loading accounts…") : accounts.length ? t("Choose account") : t("Add an account first")}</option>
               {(accounts ?? []).map((choice) => (
                 <option key={choice.value} value={choice.value}>
                   {choice.label}
@@ -215,7 +218,7 @@ export function ImportDialog({
             </select>
           </label>
           <div className="text-sm font-semibold text-slate-700">
-            File
+            {t("File")}
             <div
               onDragOver={(event) => {
                 event.preventDefault();
@@ -230,41 +233,41 @@ export function ImportDialog({
               className={`mt-1.5 flex items-center gap-3 rounded-lg border border-dashed px-3 py-2 transition ${dragging ? "border-orange-400 bg-orange-50" : "border-slate-300"}`}
             >
               <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="shrink-0 rounded-md bg-orange-50 px-3 py-1.5 font-semibold text-orange-800 hover:bg-orange-100 disabled:opacity-50">
-                {file ? "Change file" : "Choose file"}
+                {file ? t("Change file") : t("Choose file")}
               </button>
-              <span className="min-w-0 truncate font-normal text-slate-500">{file ? file.name : "or drop it here"}</span>
+              <span className="min-w-0 truncate font-normal text-slate-500">{file ? file.name : t("or drop it here")}</span>
               <input ref={fileInput} type="file" accept={IMPORT_ACCEPT} hidden onChange={(event) => choose(event.target.files?.[0] ?? null)} />
             </div>
-            <span className="mt-1 block text-xs font-normal text-slate-500">Photo (PNG, JPG, WebP) or CSV/TXT statement · up to 10 MB</span>
+            <span className="mt-1 block text-xs font-normal text-slate-500">{t("Photo (PNG, JPG, WebP) or CSV/TXT statement · up to 10 MB")}</span>
           </div>
         </div>
 
         {busy && !importId && (
           <p role="status" className="mt-4 flex items-center gap-2 rounded-lg bg-orange-50 px-3 py-2.5 text-sm font-medium text-orange-900">
             <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-orange-300 border-t-orange-600" />
-            Reading {file?.name ?? "your file"}…
+            {file ? t("Reading {name}…", { name: file.name }) : t("Reading your file…")}
           </p>
         )}
-        {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
 
         {rows.length > 0 && (
           <div className="mt-6 scroll-mt-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="font-semibold text-slate-900">Check what was found</h4>
-                <p className="text-sm text-slate-500">Check each amount, direction, currency, date and time, and choose a category before recording.</p>
+                <h4 className="font-semibold text-slate-900">{t("Check what was found")}</h4>
+                <p className="text-sm text-slate-500">{t("Check each amount, direction, currency, date and time, and choose a category before recording.")}</p>
               </div>
-              <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-semibold text-orange-800">{rows.length} found</span>
+              <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-semibold text-orange-800">{t("{count} found", { count: rows.length })}</span>
             </div>
             <div className="space-y-3">
               {pageItems.map(({ id, transaction }) => (
                 <div key={id} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-12">
-                  <label className="text-xs font-semibold text-slate-600 lg:col-span-2">Amount<input type="number" min="0.0001" step="any" value={transaction.amount} onChange={(event) => update(id, { amount: Number(event.target.value) })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                  <label className="text-xs font-semibold text-slate-600 lg:col-span-2">Direction<select value={transaction.type} onChange={(event) => { update(id, { type: event.target.value as "income" | "expense", category_id: null }); setDrafts((current) => current.filter((rowId) => rowId !== id)); }} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900"><option value="expense">Money out</option><option value="income">Money in</option></select></label>
-                  <label className="text-xs font-semibold text-slate-600 lg:col-span-2">Currency<input maxLength={3} value={transaction.currency_code ?? ""} onChange={(event) => update(id, { currency_code: event.target.value.toUpperCase() })} placeholder="e.g. KHR" className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm uppercase text-slate-900" /></label>
-                  <label className="text-xs font-semibold text-slate-600 lg:col-span-3">Date<DateField value={transaction.transaction_date?.slice(0, 10) ?? ""} onChange={(date) => update(id, { transaction_date: joinDateTime(date, transaction.transaction_date?.slice(11) ?? "") || null })} className="mt-1" inputClassName="block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                  <label className="text-xs font-semibold text-slate-600 lg:col-span-3">Time (optional)<TimeInput value={transaction.transaction_date?.slice(11) ?? ""} onChange={(time) => update(id, { transaction_date: joinDateTime(transaction.transaction_date?.slice(0, 10) ?? "", time) || null })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
-                  <label className="text-xs font-semibold text-slate-600 lg:col-span-4">Description<input maxLength={255} value={transaction.description ?? ""} onChange={(event) => update(id, { description: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
+                  <label className="text-xs font-semibold text-slate-600 lg:col-span-2">{t("Amount")}<input type="number" min="0.0001" step="any" value={transaction.amount} onChange={(event) => update(id, { amount: Number(event.target.value) })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
+                  <label className="text-xs font-semibold text-slate-600 lg:col-span-2">{t("Direction")}<select value={transaction.type} onChange={(event) => { update(id, { type: event.target.value as "income" | "expense", category_id: null }); setDrafts((current) => current.filter((rowId) => rowId !== id)); }} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900"><option value="expense">{t("Money out")}</option><option value="income">{t("Money in")}</option></select></label>
+                  <label className="text-xs font-semibold text-slate-600 lg:col-span-2">{t("Currency")}<input maxLength={3} value={transaction.currency_code ?? ""} onChange={(event) => update(id, { currency_code: event.target.value.toUpperCase() })} placeholder={t("e.g. KHR")} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm uppercase text-slate-900" /></label>
+                  <label className="text-xs font-semibold text-slate-600 lg:col-span-3">{t("Date")}<DateField value={transaction.transaction_date?.slice(0, 10) ?? ""} onChange={(date) => update(id, { transaction_date: joinDateTime(date, transaction.transaction_date?.slice(11) ?? "") || null })} className="mt-1" inputClassName="block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
+                  <label className="text-xs font-semibold text-slate-600 lg:col-span-3">{t("Time (optional)")}<TimeInput value={transaction.transaction_date?.slice(11) ?? ""} onChange={(time) => update(id, { transaction_date: joinDateTime(transaction.transaction_date?.slice(0, 10) ?? "", time) || null })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
+                  <label className="text-xs font-semibold text-slate-600 lg:col-span-4">{t("Description")}<input maxLength={255} value={transaction.description ?? ""} onChange={(event) => update(id, { description: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
                   <div className="lg:col-span-4">
                     <ImportCategoryField
                       key={transaction.type}
@@ -276,11 +279,11 @@ export function ImportDialog({
                       onDraftChange={(drafting) => setDrafts((current) => [...current.filter((rowId) => rowId !== id), ...(drafting ? [id] : [])])}
                     />
                   </div>
-                  <label className="text-xs font-semibold text-slate-600 lg:col-span-4">Bank reference<input maxLength={100} value={transaction.reference ?? ""} onChange={(event) => update(id, { reference: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
+                  <label className="text-xs font-semibold text-slate-600 lg:col-span-4">{t("Bank reference")}<input maxLength={100} value={transaction.reference ?? ""} onChange={(event) => update(id, { reference: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
                   {(hasSuggestion(transaction) || transaction.ai_note) && (
                     <div className="rounded-lg border border-orange-100 bg-orange-50/70 px-3 py-2.5 text-sm sm:col-span-2 lg:col-span-12">
-                      <span className="font-semibold text-orange-900">AI analysis</span>
-                      <span className="ml-2 text-slate-700">{transaction.category_suggestion || "Other"}</span>
+                      <span className="font-semibold text-orange-900">{t("AI analysis")}</span>
+                      <span className="ml-2 text-slate-700">{transaction.category_suggestion || t("Other")}</span>
                       {transaction.ai_note && <p className="mt-1 text-xs text-slate-600">{transaction.ai_note}</p>}
                     </div>
                   )}
@@ -290,7 +293,7 @@ export function ImportDialog({
             <Pagination
               page={page}
               total={rows.length}
-              label="entries"
+              label={t("entries")}
               onChange={(nextPage) => {
                 // A category that was typed but not added is dropped with its page.
                 setDrafts([]);
@@ -300,8 +303,8 @@ export function ImportDialog({
             />
             {incomplete >= 0 && incompletePage !== page && (
               <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-                An entry on page {incompletePage} still needs an amount, currency, or date.{" "}
-                <button type="button" onClick={() => { setDrafts([]); setPage(incompletePage); }} className="font-semibold underline underline-offset-2">Show it</button>
+                {t("An entry on page {page} still needs an amount, currency, or date.", { page: incompletePage })}{" "}
+                <button type="button" onClick={() => { setDrafts([]); setPage(incompletePage); }} className="font-semibold underline underline-offset-2">{t("Show it")}</button>
               </p>
             )}
           </div>
@@ -310,11 +313,11 @@ export function ImportDialog({
         <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
           {!importId ? (
             <button type="button" onClick={() => file && void read(file, account)} disabled={busy || !file || !account} className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
-              {busy ? "Reading file…" : "Read file"}
+              {busy ? t("Reading file…") : t("Read file")}
             </button>
           ) : (
             <button type="button" onClick={() => void record()} disabled={busy || drafts.length > 0 || rows.length === 0 || incomplete >= 0} className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
-              {busy ? "Recording…" : `Record ${rows.length} transaction${rows.length === 1 ? "" : "s"}`}
+              {busy ? t("Recording…") : t(rows.length === 1 ? "Record {count} transaction" : "Record {count} transactions", { count: rows.length })}
             </button>
           )}
         </div>

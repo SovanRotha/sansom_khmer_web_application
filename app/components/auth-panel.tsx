@@ -6,6 +6,7 @@ import { useAppStatus } from "@/lib/app-status";
 import { BrandMark } from "./brand-mark";
 import { PandaPeek } from "./panda";
 import { PasswordInput } from "./password-input";
+import { useT } from "@/lib/i18n";
 
 type AuthPanelProps = {
   onAuthenticated: (user: User) => void;
@@ -31,6 +32,7 @@ function CollapsibleField({ open, children }: { open: boolean; children: ReactNo
 }
 
 export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
+  const t = useT();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -86,17 +88,17 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       <div className="mb-5 flex items-center gap-3 lg:hidden">
         <BrandMark className="size-11" />
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-orange-700">
-          Sansom Finance
+          {t("Sansom Finance")}
         </p>
       </div>
       <div key={mode} className={swapClass}>
         <h2 className="text-2xl font-semibold leading-9 sm:text-3xl tracking-tight text-slate-950">
-          {registering ? "Create your account" : "Welcome back"}
+          {registering ? t("Create your account") : t("Welcome back")}
         </h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">
           {registering
-            ? "Start saving in under a minute."
-            : "Good to see you again."}
+            ? t("Start saving in under a minute.")
+            : t("Good to see you again.")}
         </p>
       </div>
 
@@ -120,7 +122,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
-            {item}
+            {item === "login" ? t("Login") : t("Register")}
           </button>
         ))}
       </div>}
@@ -133,50 +135,50 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       >
         <CollapsibleField open={registering}>
           <label className="block pb-4 text-base font-medium text-slate-700">
-            Name
+            {t("Name")}
             <input
               name="name"
               autoComplete="name"
               required
-              placeholder="e.g. Alex Morgan"
+              placeholder={t("e.g. Alex Morgan")}
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
         </CollapsibleField>
         <label className="block pb-4 text-base font-medium text-slate-700">
-          Email
+          {t("Email")}
           <input
             name="email"
             type="email"
             autoComplete="email"
             required
-            placeholder="e.g. alex@example.com"
+            placeholder={t("e.g. alex@example.com")}
             className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </label>
         <div className="block pb-4 text-base font-medium text-slate-700">
-          <label htmlFor="sign-in-password">Password</label>
+          <label htmlFor="sign-in-password">{t("Password")}</label>
           <PasswordInput
             id="sign-in-password"
             name="password"
             autoComplete={registering ? "new-password" : "current-password"}
             required
             minLength={8}
-            placeholder="At least 8 characters"
+            placeholder={t("At least 8 characters")}
             wrapperClassName="mt-1.5"
             className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </div>
         <CollapsibleField open={registering}>
           <div className="block pb-4 text-base font-medium text-slate-700">
-            <label htmlFor="sign-in-password-confirm">Confirm password</label>
+            <label htmlFor="sign-in-password-confirm">{t("Confirm password")}</label>
             <PasswordInput
               id="sign-in-password-confirm"
               name="password_confirmation"
               autoComplete="new-password"
               required
               minLength={8}
-              placeholder="Re-enter your password"
+              placeholder={t("Re-enter your password")}
               wrapperClassName="mt-1.5"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
@@ -185,7 +187,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
         {error && (
           <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
+            {t(error)}
           </p>
         )}
 
@@ -195,7 +197,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           className="w-full overflow-hidden rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span key={mode} className={`block ${swapClass}`}>
-            {submitting ? "Please wait..." : registering ? "Register" : "Sign in"}
+            {submitting ? t("Please wait...") : registering ? t("Register") : t("Sign in")}
           </span>
         </button>
       </form>

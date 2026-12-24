@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { PandaFace } from "./panda";
+import { useT } from "@/lib/i18n";
 
 type Position = { x: number; y: number };
 type DragState = Position & {
@@ -37,6 +38,7 @@ function savePosition(position: Position): void {
 }
 
 export function AiLauncher({ onClick }: { onClick: () => void }) {
+  const t = useT();
   const [position, setPosition] = useState<Position | null>(null);
   const [dragging, setDragging] = useState(false);
   const positionRef = useRef<Position | null>(null);
@@ -148,9 +150,9 @@ export function AiLauncher({ onClick }: { onClick: () => void }) {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onKeyDown={nudge}
-      aria-label="Open Sansom AI finance assistant. Drag to move; use arrow keys to reposition."
+      aria-label={t("Open Sansom AI finance assistant. Drag to move; use arrow keys to reposition.")}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-      title="Ask Sansom AI · drag to move"
+      title={t("Ask Sansom AI · drag to move")}
       style={position ? { left: position.x, top: position.y } : undefined}
       className={`fixed z-30 flex size-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-[0_12px_35px_-10px_rgba(194,65,12,0.65)] transition-[transform,box-shadow] duration-200 hover:scale-105 hover:shadow-[0_16px_40px_-10px_rgba(194,65,12,0.75)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 focus-visible:ring-offset-2 ${position ? "" : "bottom-24 right-5 sm:right-8 lg:bottom-8"} ${dragging ? "cursor-grabbing" : "cursor-grab"} touch-none`}
     >

@@ -130,14 +130,20 @@
   --color-surface: var(--surface);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  /* Geist has no Khmer letters, so Khmer text falls through to Kantumruy Pro. */
+  --font-sans: var(--font-geist-sans), var(--font-khmer);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Khmer is not written letter-spaced: spaced-out headings and tight titles both break its clusters apart. */
+html:lang(km) * {
+  letter-spacing: normal !important;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), var(--font-khmer), Arial, Helvetica, sans-serif;
 }
 
 select:not([multiple]) {

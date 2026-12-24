@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type InputHTMLAttributes } from "react";
+import { useT } from "@/lib/i18n";
 
 type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
   /** Classes for the box around the field, such as its top margin. */
@@ -12,6 +13,7 @@ type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & 
  * The input comes first, so a surrounding label still names the input.
  */
 export function PasswordInput({ wrapperClassName = "", className = "", ...props }: PasswordInputProps) {
+  const t = useT();
   const [visible, setVisible] = useState(false);
 
   return (
@@ -20,8 +22,8 @@ export function PasswordInput({ wrapperClassName = "", className = "", ...props 
       <button
         type="button"
         onClick={() => setVisible((current) => !current)}
-        aria-label={visible ? "Hide password" : "Show password"}
-        title={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? t("Hide password") : t("Show password")}
+        title={visible ? t("Hide password") : t("Show password")}
         disabled={props.disabled}
         className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50"
       >
