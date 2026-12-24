@@ -6,6 +6,7 @@ import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
 import { SkeletonList } from "./motion";
 import { PandaEmpty } from "./panda";
+import { PandaLoader } from "./panda-loader";
 import { useT } from "@/lib/i18n";
 import { formatDate as formatDateFor } from "@/lib/language";
 
@@ -146,6 +147,7 @@ export function AiInsightsPage({ onOpenAssistant }: AiInsightsPageProps) {
             <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate-500 ring-1 ring-slate-200">{insights.length}</span>
           </div>
           <div key={page} className="space-y-2 p-3 lg:max-h-[560px] lg:overflow-y-auto">
+            {generating && <PandaLoader className="rounded-2xl bg-orange-50/70 py-5" messages={[t("Looking at your spending…"), t("Comparing with last month…"), t("Writing your insights…"), t("Almost done…")]} />}
             {loading ? <SkeletonList rows={3} label={t("Loading your insights")} className="px-3 py-4" /> : insights.length ? pageItems.map((insight) => (
               <button key={insight.id} type="button" onClick={() => { setSelectedId(insight.id); showDetail(true); }} className={`w-full rounded-xl border border-slate-200 bg-surface p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${selectedId === insight.id ? "lg:border-orange-200 lg:shadow-sm lg:ring-2 lg:ring-orange-100" : "lg:border-transparent lg:bg-transparent lg:hover:border-slate-200 lg:hover:bg-surface"}`}>
                 <span className="flex items-start justify-between gap-2 lg:items-center">

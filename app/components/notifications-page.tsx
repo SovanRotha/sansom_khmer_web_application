@@ -257,7 +257,11 @@ export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><IconTile name="send" className="bg-sky-50 text-sky-600" />{t("Telegram alerts")}</h2>
-            <p className="mt-1 text-sm text-slate-500">{preferences?.telegram_linked ? t("Connected. Alerts go to your chat.") : t("Get alerts in a private chat.")}</p>
+            <p className="mt-1 text-sm text-slate-500">{preferences?.telegram_linked
+              ? preferences.telegram_account
+                ? t("Connected to {account}. Alerts go to that chat.", { account: preferences.telegram_account })
+                : t("Connected. Alerts go to your chat.")
+              : t("Get alerts in a private chat.")}</p>
           </div>
           {preferences?.telegram_linked ? (
             <button type="button" onClick={() => void disconnectTelegram()} disabled={busy} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{t("Disconnect")}</button>
@@ -265,6 +269,13 @@ export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange
             <button type="button" onClick={() => void connectTelegram()} className="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700">{t("Connect Telegram")}</button>
           )}
         </div>
+        {preferences?.telegram_linked && (
+          <div className="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
+            <p className="font-semibold">📝 {t("Record spending from Telegram")}</p>
+            <p className="mt-1 text-sky-800">{t("Send the bot a message such as “កាហ្វេ 2.5”, “ឡាន 10000៛” or “+500 salary”. Send /undo to remove the last one.")}</p>
+            <p className="mt-2 text-xs text-sky-700">{t("Not your Telegram account? Disconnect it now.")}</p>
+          </div>
+        )}
         {telegramLink && <a href={telegramLink} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100">{t("Open Telegram and tap Start")}</a>}
       </section>
     </section>

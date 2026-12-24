@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, exchangeRatesApi, type CurrencyConversion, type UsdCurrencyRate } from "@/lib/api";
 import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
+import { PandaLoader } from "./panda-loader";
 import { useT } from "@/lib/i18n";
 import { formatDate } from "@/lib/language";
 
@@ -255,7 +256,7 @@ export function UsdExchangeRatesPage() {
               <tr><th className="px-6 py-3">{t("Currency")}</th><th className="px-6 py-3">{t("1 {code} equals", { code: baseCurrency?.code ?? baseCode })}</th><th className="px-6 py-3">{t("1 unit equals {code}", { code: baseCurrency?.code ?? baseCode })}</th><th className="px-6 py-3">{t("Status")}</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {loading && rates.length === 0 ? Array.from({ length: 5 }, (_, index) => <tr key={index}><td colSpan={4} className="px-6 py-5"><span className="block h-4 animate-pulse rounded bg-slate-100" /></td></tr>) : pageRates.map((currency) => {
+              {loading && rates.length === 0 ? [<tr key="panda"><td colSpan={4} className="px-6 py-5"><PandaLoader size="sm" messages={[t("Loading exchange rates…")]} /></td></tr>, ...Array.from({ length: 4 }, (_, index) => <tr key={index}><td colSpan={4} className="px-6 py-5"><span className="block h-4 animate-pulse rounded bg-slate-100" /></td></tr>)] : pageRates.map((currency) => {
                 const isBaseCurrency = currency.code === (baseCurrency?.code ?? baseCode);
                 const rate = isBaseCurrency ? 1 : currency.rate !== null && baseUsdRate !== null && baseUsdRate > 0 ? currency.rate / baseUsdRate : null;
                 const inverse = rate && rate > 0 ? 1 / rate : null;

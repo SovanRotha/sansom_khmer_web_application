@@ -13,6 +13,7 @@ import { Pagination, usePagination } from "./pagination";
 import { Icon } from "./line-icons";
 import { Skeleton } from "./motion";
 import { PandaEmpty } from "./panda";
+import { PandaLoader } from "./panda-loader";
 import { useT, type Translate } from "@/lib/i18n";
 
 export type ResourceField = {
@@ -859,8 +860,8 @@ export function ResourceTable({
       )}
 
       {loading && rows.length === 0 ? (
-        <div role="status" className="space-y-4 p-5">
-          <span className="sr-only">{t("Loading records…")}</span>
+        <div className="space-y-4 p-5">
+          <PandaLoader size="sm" messages={[t("Loading records…")]} />
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="flex items-center gap-4">
               <Skeleton className="h-4 w-8" />

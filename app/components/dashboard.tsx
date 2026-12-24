@@ -50,10 +50,10 @@ import type {
   ResourceField,
   ResourceRow,
 } from "./resource-table";
-import { PandaFace } from "./panda";
 import { LanguageToggle } from "./language-toggle";
 import { adoptSavedLanguage, translateNow } from "@/lib/language";
 import type { ResourceOption } from "./resource-navigation";
+import { PandaLoader } from "./panda-loader";
 import type { ResourceApi } from "@/lib/api/resource";
 import { useT } from "@/lib/i18n";
 
@@ -734,9 +734,8 @@ export function Dashboard({ intro }: { intro?: ReactNode }) {
     // A browser that has signed in before waits for its dashboard; everyone else, search engines too, sees the welcome page.
     return (
       <>
-        <div role="status" className="session-wait min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
-          <PandaFace className="panda-float size-20" />
-          <p className="text-sm text-slate-500">{t("Loading your money…")}</p>
+        <div className="session-wait min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
+          <PandaLoader size="lg" messages={[t("Loading your money…"), t("Counting every riel…"), t("Almost ready…")]} />
         </div>
         <PublicView intro={intro} className="session-check">
           <div aria-hidden="true" className="mx-auto h-[30rem] w-full max-w-md rounded-3xl border border-slate-200 bg-surface shadow-xl shadow-slate-200/50" />

@@ -310,13 +310,74 @@ input::-ms-clear {
   60% { transform: rotate(8deg); }
 }
 
+/* While something loads, the panda dances: it bounces on the beat, sways its hips and
+   head, waves one arm then the other, and steps from foot to foot. One beat is 0.6 s. */
+.panda-dance .pd-bounce { animation: pd-bounce 0.6s ease-in-out infinite; }
+.panda-dance .pd-hips { transform-origin: 80px 165px; animation: pd-sway 1.2s ease-in-out infinite; }
+.panda-dance .pd-head { transform-origin: 80px 112px; animation: pd-sway 1.2s ease-in-out -0.3s infinite; }
+.panda-dance .pd-arm { transform-origin: 54px 116px; animation: pd-arm 1.2s ease-in-out infinite; }
+.panda-dance .pd-arm-2 { transform-origin: 106px 116px; animation-name: pd-arm-2; animation-delay: -0.6s; }
+.panda-dance .pd-leg { animation: pd-step 1.2s ease-in-out infinite; }
+.panda-dance .pd-leg-2 { animation-delay: -0.6s; }
+.panda-dance .pd-shadow { transform-origin: 80px 182px; animation: pd-shadow 0.6s ease-in-out infinite; }
+.panda-dance .pd-note { opacity: 0; animation: pd-note 2.4s ease-out infinite; }
+.panda-dance .pd-note-2 { animation-delay: 0.8s; }
+.panda-dance .pd-note-3 { animation-delay: 1.6s; }
+.panda-loader-text { animation: toast-in 0.35s ease-out; }
+
+@keyframes pd-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes pd-sway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+
+@keyframes pd-arm {
+  0%, 100% { transform: rotate(10deg); }
+  50% { transform: rotate(-120deg); }
+}
+
+@keyframes pd-arm-2 {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(120deg); }
+}
+
+@keyframes pd-step {
+  0%, 50%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-9px); }
+}
+
+@keyframes pd-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.18; }
+  50% { transform: scaleX(0.8); opacity: 0.1; }
+}
+
+@keyframes pd-note {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(10px, -48px) rotate(18deg); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panda .panda-eyes,
   .panda-hello,
   .panda-float,
+  .panda-loader-text,
   .toast-in { animation: none; }
   .confetti-piece { display: none; }
   .panda .panda-paw { transition: none; }
+  /* A calm float instead of the dance. */
+  .panda-dance .pd-bounce,
+  .panda-dance .pd-hips,
+  .panda-dance .pd-head,
+  .panda-dance .pd-arm,
+  .panda-dance .pd-leg,
+  .panda-dance .pd-shadow { animation: none; }
+  .panda-dance { animation: panda-float 3.2s ease-in-out infinite; }
+  .panda-dance .pd-note { display: none; }
 }
 
 /* Loading shapes shimmer from left to right. */

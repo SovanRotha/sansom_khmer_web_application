@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PandaLoader } from "./panda-loader";
 
 /** A grey shape that shimmers while what it stands for loads. */
 export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
@@ -10,8 +11,8 @@ export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
 /** Rows of placeholder lines, each with a round icon spot, for a list that is loading. */
 export function SkeletonList({ rows = 4, label = "Loading", className = "p-5" }: { rows?: number; label?: string; className?: string }) {
   return (
-    <div role="status" className={`space-y-5 ${className}`}>
-      <span className="sr-only">{label}…</span>
+    <div className={`space-y-5 ${className}`}>
+      <PandaLoader size="sm" messages={[`${label}…`]} />
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-4">
           <Skeleton className="size-10 shrink-0 rounded-xl" />

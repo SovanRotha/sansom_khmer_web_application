@@ -169,6 +169,8 @@ export type NotificationPreferences = {
   activity_alerts: boolean;
   telegram_enabled: boolean;
   telegram_linked: boolean;
+  /** Such as @dara: the Telegram account the alerts go to. */
+  telegram_account: string | null;
   created_at: string;
   updated_at: string;
 };

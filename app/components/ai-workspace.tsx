@@ -6,6 +6,7 @@ import { isPageCached, useCachedState } from "@/lib/page-cache";
 import { Pagination, usePagination } from "./pagination";
 import { SkeletonList } from "./motion";
 import { PandaFace } from "./panda";
+import { DancingPanda, PandaThinking } from "./panda-loader";
 import { useT } from "@/lib/i18n";
 
 type ChatMessage = AiMessage & { sendStatus?: "sending" | "failed" };
@@ -209,7 +210,12 @@ export function AiWorkspace({ onOpenInsights }: { onOpenInsights: () => void }) 
                   </article>
                 </div>
               ))}
-              {sending && <div className="text-sm text-slate-400" role="status">{t("Sansom AI is thinking…")}</div>}
+              {sending && (
+                <div className="flex items-end gap-2">
+                  <DancingPanda className="size-16 shrink-0" />
+                  <PandaThinking messages={[t("Sansom AI is thinking…"), t("Looking at your numbers…"), t("Writing an answer…")]} />
+                </div>
+              )}
               <div ref={messageEndRef} />
             </div>
             <form onSubmit={(event) => void sendMessage(event)} className="border-t border-slate-100 p-4 sm:p-5">

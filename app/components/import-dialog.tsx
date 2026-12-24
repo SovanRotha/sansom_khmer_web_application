@@ -9,6 +9,7 @@ import { readReceiptText } from "@/lib/receipt-text";
 import { DateField } from "./date-field";
 import { joinDateTime, TimeInput } from "./date-time-field";
 import { ImportCategoryField } from "./import-category-field";
+import { PandaLoader } from "./panda-loader";
 import { PAGE_SIZE, Pagination, usePagination } from "./pagination";
 import type { ResourceChoice } from "./resource-table";
 import { useT } from "@/lib/i18n";
@@ -242,11 +243,19 @@ export function ImportDialog({
           </div>
         </div>
 
-        {busy && !importId && (
-          <p role="status" className="mt-4 flex items-center gap-2 rounded-lg bg-orange-50 px-3 py-2.5 text-sm font-medium text-orange-900">
-            <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-orange-300 border-t-orange-600" />
-            {file ? t("Reading {name}…", { name: file.name }) : t("Reading your file…")}
-          </p>
+        {busy && (
+          <PandaLoader
+            className="mt-4 rounded-2xl bg-orange-50/70 px-4 py-5"
+            messages={importId
+              ? [t("Recording your transactions…"), t("Updating your balances…"), t("Almost done…")]
+              : [
+                  file ? t("Reading {name}…", { name: file.name }) : t("Reading your file…"),
+                  t("Finding the amounts and dates…"),
+                  t("Sorting them into categories…"),
+                  t("This can take a little while. The panda is still dancing…"),
+                  t("Almost done…"),
+                ]}
+          />
         )}
         {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
 

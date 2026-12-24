@@ -17,6 +17,7 @@ import { formatAccountMoney } from "@/lib/accounts";
 import { localDateKey, parseRecordDate } from "@/lib/dates";
 import { DateField } from "./date-field";
 import { Skeleton } from "./motion";
+import { PandaLoader } from "./panda-loader";
 import { useT } from "@/lib/i18n";
 import { formatDate } from "@/lib/language";
 
@@ -529,8 +530,8 @@ export function SavingPlanDialog({ goal: start, onClose, onChanged }: { goal: Go
 
         <div className="mt-5">
           {plan === null && !error ? (
-            <div role="status" className="space-y-3">
-              <span className="sr-only">{t("Loading the plan…")}</span>
+            <div className="space-y-3">
+              <PandaLoader size="sm" messages={[t("Loading the plan…")]} />
               <Skeleton className="h-3 w-full rounded-full" />
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                 {Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}

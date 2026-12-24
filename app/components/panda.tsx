@@ -3,7 +3,7 @@ import { useId, type ReactNode } from "react";
 const INK = "#1F2937";
 
 /** The parts of the panda's face, drawn around the centre of its head. */
-function Face({ cx, cy, happy = false }: { cx: number; cy: number; happy?: boolean }) {
+export function Face({ cx, cy, happy = false }: { cx: number; cy: number; happy?: boolean }) {
   return (
     <>
       {/* The sprout from the Sansom logo. */}

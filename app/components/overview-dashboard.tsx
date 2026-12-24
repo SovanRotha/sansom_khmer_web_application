@@ -44,6 +44,11 @@ import { Pagination, usePagination } from "./pagination";
 import { IconTile } from "./line-icons";
 import { CountUp, Skeleton } from "./motion";
 import { PandaEmpty, PandaFace } from "./panda";
+import { MonthCard, type MonthSummary } from "./month-card";
+import { StreakBadge } from "./streak-badge";
+import { PandaLoader } from "./panda-loader";
+import { categoryEmoji } from "@/lib/category-icons";
+import { computeStreak } from "@/lib/streak";
 import { useT } from "@/lib/i18n";
 import { formatDate, translateNow as tNow } from "@/lib/language";
 
@@ -278,6 +283,53 @@ async function fetchOverview(userId: number): Promise<OverviewData> {
     categories,
     currencies,
     exchangeRates,
+  };
+}
+
+/** One calendar month, for the card that can be shared. */
+function summarizeMonth(
+  data: OverviewData,
+  targetCurrencyId: number,
+  month: Date,
+  nameOf: (category: TransactionCategory) => string,
+): MonthSummary {
+  const start = new Date(month.getFullYear(), month.getMonth(), 1);
+  const end = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const byCategory = new Map<number | null, number>();
+  const byDay = new Map<string, { date: Date; amount: number }>();
+  let spent = 0;
+  let income = 0;
+  let count = 0;
+  for (const transaction of data.transactions) {
+    const date = parseDate(transaction.transaction_date);
+    if (date < start || date > end) continue;
+    const amount = convertAmount(Number(transaction.amount), transaction.currency_id, targetCurrencyId, data.exchangeRates, date) ?? 0;
+    if (isIncome(transaction)) income += amount;
+    if (!isExpense(transaction)) continue;
+    spent += amount;
+    count += 1;
+    byCategory.set(transaction.category_id, (byCategory.get(transaction.category_id) ?? 0) + amount);
+    const key = formatLocalDate(date);
+    byDay.set(key, { date, amount: (byDay.get(key)?.amount ?? 0) + amount });
+  }
+  const [topId, topAmount] = [...byCategory].sort((left, right) => right[1] - left[1])[0] ?? [null, 0];
+  const topCategory = data.categories.find((category) => category.id === topId);
+  const biggestDay = [...byDay.values()].sort((left, right) => right.amount - left.amount)[0] ?? null;
+  return {
+    month: start,
+    spent,
+    income,
+    count,
+    savingsRate: income > 0 ? ((income - spent) / income) * 100 : null,
+    top: topAmount > 0
+      ? {
+          name: topCategory ? nameOf(topCategory) : tNow("Uncategorized"),
+          emoji: (topCategory && categoryEmoji(topCategory.icon)) || "🛍️",
+          amount: topAmount,
+          share: spent > 0 ? topAmount / spent : 0,
+        }
+      : null,
+    biggestDay,
   };
 }
 
@@ -524,6 +576,22 @@ export function OverviewDashboard({
       cancelled = true;
     };
   }, [user.id, refreshKey, setData]);
+
+  const [showMonthCard, setShowMonthCard] = useState(false);
+  const streak = useMemo(() => computeStreak(data?.transactions ?? []), [data]);
+  const monthCard = useMemo(() => {
+    if (!data) return null;
+    const currencyId =
+      user.settings?.default_currency_id ?? data.accounts[0]?.currency_id ?? data.currencies[0]?.id ?? 0;
+    const currency = data.currencies.find((item) => item.id === currencyId);
+    const nameOf = (category: TransactionCategory) => (category.is_system ? t(category.name) : category.name);
+    const now = new Date();
+    return {
+      currencySymbol: currency?.symbol.trim() || `${currency?.code ?? ""} `,
+      thisMonth: summarizeMonth(data, currencyId, now, nameOf),
+      lastMonth: summarizeMonth(data, currencyId, new Date(now.getFullYear(), now.getMonth() - 1, 1), nameOf),
+    };
+  }, [data, user.settings?.default_currency_id, t]);
 
   const report = useMemo(() => {
     if (!data) {
@@ -924,8 +992,8 @@ export function OverviewDashboard({
 
   if (loading && !data) {
     return (
-      <div role="status" className="mx-auto max-w-[1500px] space-y-4">
-        <span className="sr-only">{t("Loading your dashboard…")}</span>
+      <div className="mx-auto max-w-[1500px] space-y-4">
+        <PandaLoader className="py-2" messages={[t("Loading your dashboard…"), t("Adding up your spending…"), t("Almost ready…")]} />
         <div className="flex items-center gap-3">
           <Skeleton className="size-14 rounded-full" />
           <div className="space-y-2">
@@ -1022,7 +1090,8 @@ export function OverviewDashboard({
       )}
       <header className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
         <div className="flex items-center gap-3">
-          <PandaFace className="panda-hello size-14 shrink-0" />
+          {/* The panda smiles once something is recorded today. */}
+          <PandaFace happy={streak.recordedToday} className="panda-hello size-14 shrink-0" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               {greeting(user.name.split(" ")[0])}
@@ -1063,6 +1132,25 @@ export function OverviewDashboard({
           </button>
         </div>
       </header>
+      <div className="flex flex-wrap items-center gap-3">
+        <StreakBadge streak={streak} />
+        <button
+          type="button"
+          onClick={() => setShowMonthCard(true)}
+          className="rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+        >
+          📸 {t("Share my month")}
+        </button>
+      </div>
+      {showMonthCard && monthCard && (
+        <MonthCard
+          thisMonth={monthCard.thisMonth}
+          lastMonth={monthCard.lastMonth}
+          streak={streak}
+          currencySymbol={monthCard.currencySymbol}
+          onClose={() => setShowMonthCard(false)}
+        />
+      )}
 
       {!report.hasValidCurrencyCode && (
         <p
