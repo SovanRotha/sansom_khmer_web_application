@@ -172,13 +172,21 @@ function isExpense(transaction: Transaction): boolean {
   return transaction.type.toLowerCase().includes("expense");
 }
 
+/** Currencies whose amounts are written without decimals. */
+const WHOLE_NUMBER_CURRENCIES = new Set(["KHR", "JPY", "KRW", "VND", "LAK", "IDR"]);
+
 function formatMoney(
   value: number,
   currencyCode: string,
   currencySymbol: string,
 ): string {
-  const amount = Math.round(value).toLocaleString();
   const normalizedCode = currencyCode.trim().toUpperCase();
+  // Cents are shown when there are any, so $87.50 is not rounded up to 88 and matches
+  // what the bot and each account show. Riel and the like have no small coins.
+  const hasCents = !WHOLE_NUMBER_CURRENCIES.has(normalizedCode) && Math.abs(value - Math.round(value)) >= 0.005;
+  const amount = hasCents
+    ? value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : Math.round(value).toLocaleString();
   if (/^[A-Z]{3}$/.test(normalizedCode)) {
     return `${normalizedCode} ${amount}`;
   }
@@ -1042,7 +1050,9 @@ export function OverviewDashboard({
           notation: "compact",
           maximumFractionDigits: 1,
         })
-      : Math.round(value).toLocaleString();
+      : !WHOLE_NUMBER_CURRENCIES.has(report.currencyCode.trim().toUpperCase()) && Math.abs(value - Math.round(value)) >= 0.005
+        ? value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : Math.round(value).toLocaleString();
   const percentOfExpenses = (value: number) =>
     `${report.expenses > 0 ? ((value / report.expenses) * 100).toFixed(1) : "0.0"}%`;
   const periodCaption = `${formatDate(report.range.start)} - ${formatDate(report.range.end)}`;

@@ -108,7 +108,7 @@ function ResourceWorkspace({
         <div
           role="tablist"
           aria-label={t("{page} sections", { page: t(pageLabel) })}
-          className="mb-5 flex gap-2 overflow-x-auto border-b border-slate-200 pb-2"
+          className="mb-5 flex gap-2 relative overflow-x-auto border-b border-slate-200 pb-2"
         >
           {resources.map((resource) => (
             <button
@@ -511,7 +511,7 @@ export function AuthenticatedDashboard({
           </aside>
 
           <section className={`min-w-0 flex-1 transition-[margin] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"}`}>
-            <header className="sticky top-0 z-10 flex items-center justify-between overflow-hidden border-b border-orange-100/80 bg-gradient-to-r from-surface via-surface to-orange-50/70 px-5 py-3.5 shadow-[0_2px_12px_-10px_rgba(15,23,42,0.22)] backdrop-blur lg:px-8">
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-3 overflow-hidden border-b border-orange-100/80 bg-gradient-to-r from-surface via-surface to-orange-50/70 px-4 py-3.5 sm:px-5 shadow-[0_2px_12px_-10px_rgba(15,23,42,0.22)] backdrop-blur lg:px-8">
               <div className="flex min-w-0 items-center gap-3.5">
                 <span className="relative hidden size-11 shrink-0 sm:flex items-center justify-center overflow-hidden rounded-2xl border border-orange-100 bg-surface text-orange-600 shadow-sm shadow-black/5">
                   <span className="absolute -right-2 -top-2 size-7 rounded-full bg-orange-100/80" />
@@ -552,8 +552,11 @@ export function AuthenticatedDashboard({
                   </svg>
                   <span className="hidden whitespace-nowrap sm:inline">{t("Add transaction")}</span>
                 </button>
-                <LanguageToggle />
-                <ThemeToggle />
+                {/* On a phone these move into "More", so the page title has room. */}
+                <span className="hidden sm:contents">
+                  <LanguageToggle />
+                  <ThemeToggle />
+                </span>
                 <button
                   type="button"
                   onClick={() => setActivePageLabel("Notifications")}
@@ -584,7 +587,7 @@ export function AuthenticatedDashboard({
                   type="button"
                   onClick={() => void logout()}
                   aria-label={t("Sign out")}
-                  className="flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 px-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:px-3"
+                  className="hidden h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 px-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:flex sm:px-3"
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5 sm:hidden">
                     <path d="M10 4.5H5.5v15H10M14.5 8l4 4-4 4M18 12H9.5" />
@@ -649,7 +652,27 @@ export function AuthenticatedDashboard({
           </section>
         </div>
       </main>
-      <MobileNavigation groups={navigationGroups} activeLabel={activePageLabel} onSelect={setActivePageLabel} />
+      <MobileNavigation
+        groups={navigationGroups}
+        activeLabel={activePageLabel}
+        onSelect={setActivePageLabel}
+        footer={
+          <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4 sm:hidden">
+            <LanguageToggle />
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="ml-auto flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                <path d="M10 4.5H5.5v15H10M14.5 8l4 4-4 4M18 12H9.5" />
+              </svg>
+              {t("Sign out")}
+            </button>
+          </div>
+        }
+      />
       {aiEnabled && !activePage.aiPage && <AiLauncher onClick={() => setActivePageLabel("AI Assistant")} />}
       {quickAddOpen && (
         <QuickAdd

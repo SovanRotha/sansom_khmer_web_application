@@ -379,7 +379,7 @@ function BudgetSheet({ goal }: { goal: Goal }) {
     <section aria-label={t("Budget sheet")} className="rounded-2xl border border-orange-200 bg-orange-50/60 p-3 sm:p-6">
       <h4 className="text-center text-lg font-bold uppercase tracking-wide text-slate-950 sm:text-xl">{t("Budget sheet")}</h4>
       <p className="text-center text-sm text-slate-600">{goal.name} · {t("savings challenge tracker")}</p>
-      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-300 bg-surface">
+      <div className="mt-4 relative overflow-x-auto rounded-xl border border-slate-300 bg-surface">
         <table className="w-full text-xs sm:text-sm [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 sm:[&_td]:px-3 sm:[&_th]:px-3">
           <thead>
             <tr className="border-b border-slate-300 text-left text-xs text-slate-600">

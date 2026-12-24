@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FALLBACK_PAGE_ICON, pageIcons, type ResourceOption } from "./resource-navigation";
 import { useT } from "@/lib/i18n";
 
@@ -27,7 +27,8 @@ function PageIcon({ path, className }: { path: string; className: string }) {
 }
 
 /** Phones and tablets: a bar of the main pages at the bottom, with every other page behind "More". */
-export function MobileNavigation({ groups, activeLabel, onSelect }: { groups: Group[]; activeLabel: string; onSelect: (label: string) => void }) {
+/** `footer` sits under the pages in "More": the settings that do not fit in a phone's header. */
+export function MobileNavigation({ groups, activeLabel, onSelect, footer }: { groups: Group[]; activeLabel: string; onSelect: (label: string) => void; footer?: ReactNode }) {
   const t = useT();
   const [moreOpen, setMoreOpen] = useState(false);
   const available = new Set(groups.flatMap((group) => group.resources.map((resource) => resource.label)));
@@ -55,6 +56,7 @@ export function MobileNavigation({ groups, activeLabel, onSelect }: { groups: Gr
         <AllPagesSheet
           groups={groups}
           activeLabel={activeLabel}
+          footer={footer}
           onClose={() => setMoreOpen(false)}
           onSelect={(label) => {
             setMoreOpen(false);
@@ -84,7 +86,7 @@ function TabButton({ label, name, icon, active, expanded, onPress }: { label: st
   );
 }
 
-function AllPagesSheet({ groups, activeLabel, onClose, onSelect }: { groups: Group[]; activeLabel: string; onClose: () => void; onSelect: (label: string) => void }) {
+function AllPagesSheet({ groups, activeLabel, onClose, onSelect, footer }: { groups: Group[]; activeLabel: string; onClose: () => void; onSelect: (label: string) => void; footer?: ReactNode }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -138,6 +140,7 @@ function AllPagesSheet({ groups, activeLabel, onClose, onSelect }: { groups: Gro
             })}
           </ul>
         </nav>
+        {footer}
       </div>
     </dialog>
   );

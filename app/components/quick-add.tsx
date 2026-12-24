@@ -356,7 +356,7 @@ export function QuickAdd({
         {recent.length > 0 && (
           <div>
             <p className="mb-2 text-xs font-medium text-slate-500">{t("Repeat a recent one")}</p>
-            <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
+            <div className="-mx-5 flex gap-2 relative overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
               {recent.map((transaction) => (
                 <button key={transaction.id} type="button" onClick={() => repeat(transaction)} className={`${chipClass(false)} shrink-0`}>
                   <span className="max-w-32 truncate">

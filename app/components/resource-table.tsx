@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, getStorageUrl } from "@/lib/api";
 import { useAppStatus } from "@/lib/app-status";
 import { formatRecordDate, fromLocalInput, parseRecordDate, toLocalInput } from "@/lib/dates";
@@ -92,6 +92,14 @@ function displayValue(value: unknown): string {
 }
 
 /** A value as a table cell shows it: numbers grouped and rounded, yes or no as a tick or a dash. */
+/** On a phone card the first of these that a record has is its title. */
+const MOBILE_TITLE_COLUMNS = ["description", "name", "title", "subject", "file_name", "code", "category_id", "type"];
+
+/** Empty fields, and a plain "no", are left off the phone cards. */
+function filled(value: unknown): boolean {
+  return value !== null && value !== undefined && value !== "" && value !== false && value !== 0;
+}
+
 function cellValue(field: ResourceField | undefined, value: unknown, t: Translate): ReactNode {
   if (field?.type === "boolean" || typeof value === "boolean") {
     const yes = value === true || value === 1 || value === "1" || value === "true";
@@ -510,6 +518,59 @@ export function ResourceTable({
     if (row) action(row);
   }
 
+  /** What a record shows for one field, in the table and in the phone cards alike. */
+  function renderCell(column: string, row: ResourceRow): ReactNode {
+    const field = fields.find((item) => item.name === column);
+    const value = row[column];
+    const relatedChoice = field?.optionsLoader
+      ? fieldOptions[field.name]?.find(
+          (option) => String(option.value) === String(value),
+        )
+      : undefined;
+
+        return (
+      <>
+      {field?.type === "datetime-local" && typeof value === "string" ? (
+        formatRecordDate(value)
+      ) : field?.type === "image" && typeof value === "string" ? (
+          <Image
+            src={getStorageUrl(value) ?? ""}
+            alt={t("{record} image", { record: t(title) })}
+            width={40}
+            height={40}
+            unoptimized
+            className="size-10 rounded-md object-cover"
+          />
+        ) : field?.type === "color" &&
+          typeof value === "string" &&
+          /^#[\da-f]{6}$/i.test(value) ? (
+          <span className="inline-flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-5 rounded-md border border-slate-200"
+              style={{ backgroundColor: value }}
+            />
+            {value}
+          </span>
+        ) : field?.optionsLoader &&
+          value !== null &&
+          value !== undefined &&
+          value !== "" ? (
+          (relatedChoice && t(relatedChoice.label)) ??
+          (fieldOptions[field.name]
+            ? field.type === "select"
+              ? String(value)
+                  .replaceAll("_", " ")
+                  .replace(/\b\w/g, (letter) => letter.toUpperCase())
+              : t("Unavailable")
+            : t("Loading…"))
+        ) : (
+          cellValue(field, value, t)
+        )}
+      </>
+    );
+  }
+
   return (
     <section className={renderRows ? "scroll-mt-24" : "scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm"}>
       <header className={`flex flex-wrap items-center justify-between gap-3 ${renderRows ? "pb-4" : "border-b border-slate-100 px-5 py-4"}`}>
@@ -883,7 +944,54 @@ export function ResourceTable({
           refresh={() => void refresh()}
         />
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        {/* Phones: one card a record, with the words first and the amount beside them. */}
+        <ul className="divide-y divide-slate-100 sm:hidden">
+          {pageItems.map((row) => {
+            const titleColumn = MOBILE_TITLE_COLUMNS.find((column) => columns.includes(column) && filled(row[column]));
+            const amountColumn = columns.includes("amount") && filled(row.amount) ? "amount" : undefined;
+            // The amount carries its currency code, such as 4.50 USD, so the currency needs no line of its own.
+            const currencyLabel = fieldOptions.currency_id?.find((option) => String(option.value) === String(row.currency_id))?.label;
+            const currencyCode = amountColumn && currencyLabel ? currencyLabel.split(" — ")[0] : undefined;
+            const isIncome = typeof row.type === "string" && row.type.toLowerCase().includes("income");
+            const details = columns.filter((column) => column !== "id" && column !== titleColumn && column !== amountColumn
+              && !(currencyCode && column === "currency_id") && filled(row[column]));
+            return (
+              <li key={row.id} className="px-4 py-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 break-words text-base font-semibold text-slate-900">
+                    {titleColumn ? renderCell(titleColumn, row) : `#${row.id}`}
+                  </p>
+                  {amountColumn && (
+                    <p className={`shrink-0 text-base font-semibold tabular-nums ${isIncome ? "text-emerald-600" : "text-slate-900"}`}>
+                      {isIncome && "+"}{renderCell(amountColumn, row)}
+                      {currencyCode && <span className="ml-1 text-xs font-medium text-slate-500">{currencyCode}</span>}
+                    </p>
+                  )}
+                </div>
+                {details.length > 0 && (
+                  <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                    {details.map((column) => (
+                      <Fragment key={column}>
+                        <dt className="text-slate-500">{t(fields.find((field) => field.name === column)?.label ?? column)}</dt>
+                        <dd className="min-w-0 truncate text-slate-700">{renderCell(column, row)}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                )}
+                <div className="mt-2.5 flex gap-2">
+                  <button type="button" onClick={() => openForm(row)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
+                    {t("Edit")}
+                  </button>
+                  <button type="button" onClick={() => void remove(row)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50">
+                    {t("Delete")}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="relative hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[720px] text-left text-base">
             <thead className="bg-surface text-sm uppercase tracking-wide text-slate-500">
               <tr>
@@ -904,56 +1012,12 @@ export function ResourceTable({
               {pageItems.map((row) => (
                 <tr key={row.id} className="hover:bg-slate-50/70">
                   {columns.map((column) => {
-                    const field = fields.find((item) => item.name === column);
-                    const value = row[column];
-                    const relatedChoice = field?.optionsLoader
-                      ? fieldOptions[field.name]?.find(
-                          (option) => String(option.value) === String(value),
-                        )
-                      : undefined;
-
                     return (
                       <td
                         key={column}
                         className="max-w-xs truncate whitespace-nowrap px-5 py-3 text-slate-700"
                       >
-                      {field?.type === "datetime-local" && typeof value === "string" ? (
-                        formatRecordDate(value)
-                      ) : field?.type === "image" && typeof value === "string" ? (
-                          <Image
-                            src={getStorageUrl(value) ?? ""}
-                            alt={t("{record} image", { record: t(title) })}
-                            width={40}
-                            height={40}
-                            unoptimized
-                            className="size-10 rounded-md object-cover"
-                          />
-                        ) : field?.type === "color" &&
-                          typeof value === "string" &&
-                          /^#[\da-f]{6}$/i.test(value) ? (
-                          <span className="inline-flex items-center gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="size-5 rounded-md border border-slate-200"
-                              style={{ backgroundColor: value }}
-                            />
-                            {value}
-                          </span>
-                        ) : field?.optionsLoader &&
-                          value !== null &&
-                          value !== undefined &&
-                          value !== "" ? (
-                          (relatedChoice && t(relatedChoice.label)) ??
-                          (fieldOptions[field.name]
-                            ? field.type === "select"
-                              ? String(value)
-                                  .replaceAll("_", " ")
-                                  .replace(/\b\w/g, (letter) => letter.toUpperCase())
-                              : t("Unavailable")
-                            : t("Loading…"))
-                        ) : (
-                          cellValue(field, value, t)
-                        )}
+                        {renderCell(column, row)}
                       </td>
                     );
                   })}
@@ -978,6 +1042,7 @@ export function ResourceTable({
             </tbody>
           </table>
         </div>
+        </>
       )}
       <Pagination page={page} total={rows.length} label={title.toLowerCase()} onChange={setPage} />
     </section>

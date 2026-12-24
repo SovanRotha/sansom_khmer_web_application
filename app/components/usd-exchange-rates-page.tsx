@@ -250,7 +250,7 @@ export function UsdExchangeRatesPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[680px] text-left">
             <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
               <tr><th className="px-6 py-3">{t("Currency")}</th><th className="px-6 py-3">{t("1 {code} equals", { code: baseCurrency?.code ?? baseCode })}</th><th className="px-6 py-3">{t("1 unit equals {code}", { code: baseCurrency?.code ?? baseCode })}</th><th className="px-6 py-3">{t("Status")}</th></tr>
