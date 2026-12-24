@@ -272,7 +272,8 @@ async function fetchOverview(userId: number): Promise<OverviewData> {
     budgetCategories,
     goals: goals.filter((goal) => goal.user_id === userId),
     bills: bills.filter((bill) => bill.user_id === userId),
-    categories: categories.filter((category) => category.user_id === userId),
+    // The API already returns only this person's own and the shared system categories.
+    categories,
     currencies,
     exchangeRates,
   };
