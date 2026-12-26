@@ -75,6 +75,8 @@ export function ImportDialog({
   const { pageItems, page, setPage } = usePagination(rows, "bank-import");
   const incomplete = rows.findIndex(({ transaction }) => !transaction.amount || !transaction.transaction_date || !transaction.currency_code);
   const incompletePage = Math.floor(incomplete / PAGE_SIZE) + 1;
+  const chosenAccount = accounts?.find((choice) => String(choice.value) === account);
+  const accountCode = typeof chosenAccount?.metadata?.code === "string" ? chosenAccount.metadata.code : "";
 
   useEffect(() => {
     let active = true;
@@ -86,7 +88,7 @@ export function ImportDialog({
           .map((item) => ({
             value: item.id,
             label: `${item.name} (${item.currency?.code ?? "?"})`,
-            metadata: { detail: describeAccount(item) },
+            metadata: { detail: describeAccount(item), code: item.currency?.code?.toUpperCase() ?? "" },
           }));
         setAccounts(choices);
         setCategories(categoryList.map((category) => ({
@@ -289,6 +291,11 @@ export function ImportDialog({
                     />
                   </div>
                   <label className="text-xs font-semibold text-slate-600 lg:col-span-4">{t("Bank reference")}<input maxLength={100} value={transaction.reference ?? ""} onChange={(event) => update(id, { reference: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-sm text-slate-900" /></label>
+                  {accountCode && transaction.currency_code && transaction.currency_code.length === 3 && transaction.currency_code !== accountCode && (
+                    <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 sm:col-span-2 lg:col-span-12">
+                      💱 {t("{from} will be changed into {to} with your saved exchange rate when it is recorded.", { from: transaction.currency_code, to: accountCode })}
+                    </p>
+                  )}
                   {(hasSuggestion(transaction) || transaction.ai_note) && (
                     <div className="rounded-lg border border-orange-100 bg-orange-50/70 px-3 py-2.5 text-sm sm:col-span-2 lg:col-span-12">
                       <span className="font-semibold text-orange-900">{t("AI analysis")}</span>

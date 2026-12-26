@@ -69,6 +69,7 @@ export const km: Record<string, string> = {
   "Go to currencies": "ទៅកាន់រូបិយប័ណ្ណ",
   "Theme": "រូបរាង",
   "Sweet": "ផ្អែម",
+  "{from} will be changed into {to} with your saved exchange rate when it is recorded.": "{from} នឹងត្រូវប្តូរទៅជា {to} តាមអត្រាប្តូរប្រាក់ដែលបានរក្សាទុក ពេលកត់ត្រា។",
   "Light": "ភ្លឺ",
   "Dark": "ងងឹត",
   "Time zone": "តំបន់ម៉ោង",
