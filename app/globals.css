@@ -120,6 +120,151 @@
   --heat-ink-4: #160d06;
 }
 
+/*
+ * Sweet: the colourful default. Like dark mode it redefines the palette, so every page follows:
+ * slate becomes a soft plum, the orange accent becomes candy pink, and corners get rounder.
+ * Cards, pages and menu items marked data-tint="…" each get their own pastel colour (below).
+ */
+:root[data-theme="sweet"] {
+  color-scheme: light;
+  --background: #fff6fa;
+  --foreground: #331f31;
+  --surface: #ffffff;
+  --font-geist-sans: var(--font-rounded);
+
+  --color-slate-50: #fdf7fb;
+  --color-slate-100: #f8edf5;
+  --color-slate-200: #f0dceb;
+  --color-slate-300: #e2c5da;
+  --color-slate-400: #b4949f;
+  --color-slate-500: #876a81;
+  --color-slate-600: #6c5068;
+  --color-slate-700: #563d52;
+  --color-slate-800: #432d40;
+  --color-slate-900: #331f31;
+  --color-slate-950: #251624;
+
+  --color-orange-50: #fff1f7;
+  --color-orange-100: #ffe2f0;
+  --color-orange-200: #ffc6e2;
+  --color-orange-300: #ff9fcc;
+  --color-orange-400: #fa6fae;
+  --color-orange-500: #ec4899;
+  --color-orange-600: #db2777;
+  --color-orange-700: #be185d;
+  --color-orange-800: #9d174d;
+  --color-orange-900: #831843;
+  --color-orange-950: #500724;
+
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+
+  --chart-income: #0f9f6e;
+  --chart-expense: #db4a93;
+  --chart-balance: #7c5ce8;
+
+  --heat-1: #fde7f3;
+  --heat-2: #fbcfe8;
+  --heat-3: #f9a8d4;
+  --heat-4: #f472b6;
+  --heat-ink-1: #331f31;
+  --heat-ink-2: #331f31;
+  --heat-ink-3: #331f31;
+  --heat-ink-4: #331f31;
+}
+
+/* The six pastel colours. --tint draws icons, --tint-soft fills tiles, --tint-wash tints a card. */
+[data-theme="sweet"] [data-tint="pink"] { --tint: #e8418f; --tint-2: #fb7185; --tint-soft: #ffe4f1; --tint-wash: #fff0f7; --tint-line: #fbd0e5; --tint-ink: #9d174d; }
+[data-theme="sweet"] [data-tint="lilac"] { --tint: #8b5cf6; --tint-2: #c084fc; --tint-soft: #ede7ff; --tint-wash: #f5f1ff; --tint-line: #ddd3fe; --tint-ink: #5b21b6; }
+[data-theme="sweet"] [data-tint="mint"] { --tint: #10a874; --tint-2: #2dd4bf; --tint-soft: #d8f6e9; --tint-wash: #eefbf5; --tint-line: #bdebd8; --tint-ink: #047857; }
+[data-theme="sweet"] [data-tint="sky"] { --tint: #0c9ad9; --tint-2: #60a5fa; --tint-soft: #dcf0fd; --tint-wash: #eef8ff; --tint-line: #c2e4f9; --tint-ink: #075985; }
+[data-theme="sweet"] [data-tint="peach"] { --tint: #f2711c; --tint-2: #fb923c; --tint-soft: #ffe8d6; --tint-wash: #fff4eb; --tint-line: #fdd5b4; --tint-ink: #b4410c; }
+[data-theme="sweet"] [data-tint="lemon"] { --tint: #d49300; --tint-2: #f5b400; --tint-soft: #fff2bf; --tint-wash: #fffae6; --tint-line: #f8e39a; --tint-ink: #8a5a00; }
+
+/* A soft pastel sky behind every page, sprinkled with faint sparkles and hearts. */
+[data-theme="sweet"] body,
+[data-theme="sweet"] .app-shell {
+  background-color: var(--background);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg opacity='.5'%3E%3Cpath d='M38 26l3 9 9 3-9 3-3 9-3-9-9-3 9-3z' fill='%23f9a8d4'/%3E%3Cpath d='M196 52c-4-6-14-3-13 5 1 6 13 13 13 13s12-7 13-13c1-8-9-11-13-5z' fill='%23c4b5fd'/%3E%3Cpath d='M150 170l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' fill='%23fcd34d'/%3E%3Ccircle cx='96' cy='118' r='3' fill='%2386efac'/%3E%3Cpath d='M58 204c-3-4-10-2-9 3 0 4 9 9 9 9s9-5 9-9c1-5-6-7-9-3z' fill='%23fda4af'/%3E%3Ccircle cx='226' cy='214' r='2.5' fill='%237dd3fc'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(42rem 32rem at 0% 0%, #ffe1ef 0%, transparent 70%),
+    radial-gradient(38rem 30rem at 100% 8%, #ebe3ff 0%, transparent 70%),
+    radial-gradient(40rem 32rem at 85% 100%, #dcf6ec 0%, transparent 70%),
+    radial-gradient(34rem 26rem at 8% 92%, #fff0c9 0%, transparent 70%);
+  background-attachment: fixed;
+}
+
+[data-theme="sweet"] .app-header {
+  background-image: linear-gradient(90deg, rgb(255 255 255 / 0.88), rgb(255 241 248 / 0.88) 55%, rgb(244 239 255 / 0.88));
+  border-color: #f9d2e6;
+}
+
+[data-theme="sweet"] .app-sidebar {
+  background-image: linear-gradient(180deg, #ffffff 0%, #fff5fa 55%, #f6f1ff 100%);
+  border-color: #f6d9e9;
+}
+
+/* Main buttons, chosen tabs and progress bars: a pink-to-coral candy gradient. */
+[data-theme="sweet"] :is(.bg-orange-500, .bg-orange-600) {
+  background-image: linear-gradient(135deg, #ec4899 0%, #ff7a6b 100%);
+}
+
+[data-theme="sweet"] :is(button, a, label):is(.bg-orange-500, .bg-orange-600):hover {
+  filter: brightness(1.06) saturate(1.08);
+}
+
+/* Cards: each in its own colour, with a coloured glow underneath. */
+[data-theme="sweet"] :is(article, section, .tint-card)[data-tint] {
+  background-color: var(--surface);
+  background-image: linear-gradient(160deg, var(--tint-soft) 0%, var(--tint-wash) 34%, var(--surface) 82%);
+  border-color: var(--tint-line);
+  box-shadow: 0 18px 38px -24px color-mix(in srgb, var(--tint) 70%, transparent);
+}
+
+[data-theme="sweet"] [data-tint] .icon-tile,
+[data-theme="sweet"] .page-badge[data-tint],
+[data-theme="sweet"] [data-tint] .tint-tile {
+  background-color: var(--tint-soft);
+  border-color: var(--tint-line);
+  color: var(--tint);
+}
+
+/* Menus: every page has a coloured icon, and the open page is filled in its colour. */
+[data-theme="sweet"] [data-tint] > .tint-icon {
+  color: var(--tint);
+}
+
+[data-theme="sweet"] .app-sidebar [data-tint][aria-current="page"] {
+  background-color: var(--tint-soft);
+  color: var(--tint-ink);
+  --tw-ring-color: var(--tint-line);
+}
+
+[data-theme="sweet"] .app-sidebar [data-tint][aria-current="page"]::before {
+  background-color: var(--tint);
+}
+
+[data-theme="sweet"] .app-sidebar [data-tint]:not([aria-current]):hover {
+  background-color: var(--tint-wash);
+}
+
+[data-theme="sweet"] [data-tint][data-active] .tab-pill,
+[data-theme="sweet"] [data-tint][aria-current="page"] .tint-tile {
+  background-image: linear-gradient(135deg, var(--tint) 0%, var(--tint-2) 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 14px -8px var(--tint);
+}
+
+[data-theme="sweet"] [data-tint][data-active] .tab-label {
+  color: var(--tint-ink);
+}
+
+[data-theme="sweet"] dialog [data-tint][aria-current="page"] {
+  background-color: var(--tint-wash);
+  border-color: var(--tint-line);
+}
+
 @layer base {
   [data-theme="dark"] * {
     --tw-ring-offset-color: var(--surface);

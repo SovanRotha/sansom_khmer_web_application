@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Kantumruy_Pro } from "next/font/google";
+import { Geist, Geist_Mono, Kantumruy_Pro, Nunito } from "next/font/google";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import { languageScript } from "@/lib/language";
-import { themeScript } from "@/lib/theme";
+import { DEFAULT_THEME, themeScript } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,6 +12,12 @@ const geistSans = Geist({
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+/** The rounder, friendlier letters of the "sweet" theme. */
+const nunito = Nunito({
+  variable: "--font-rounded",
   subsets: ["latin"],
 });
 
@@ -56,7 +62,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: light)", color: "#fff5fa" },
     { media: "(prefers-color-scheme: dark)", color: "#0f121b" },
   ],
 };
@@ -68,9 +74,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      data-theme="light"
+      data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${kantumruy.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${kantumruy.variable} ${nunito.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

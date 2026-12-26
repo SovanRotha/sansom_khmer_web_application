@@ -9,6 +9,7 @@ import { useCachedState } from "@/lib/page-cache";
 import { Skeleton } from "./motion";
 import type { TransactionType } from "./quick-add";
 import { useT } from "@/lib/i18n";
+import { recordTint } from "@/lib/tints";
 
 const typeDetails: Record<string, { icon: string; label: string }> = {
   cash: { icon: "💵", label: "Cash" },
@@ -133,13 +134,14 @@ function AccountCard({
   return (
     <article
       aria-label={account.name}
+      data-tint={recordTint(account.id)}
       className={`flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm ${account.is_active ? "" : "opacity-60"}`}
     >
       <header className="flex items-center gap-3">
         {logo ? (
           <Image src={logo} alt="" width={44} height={44} unoptimized className="size-11 shrink-0 rounded-xl border border-slate-200 object-cover" />
         ) : (
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-xl">
+          <span aria-hidden="true" className="icon-tile flex size-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-xl">
             {details.icon}
           </span>
         )}

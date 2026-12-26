@@ -11,7 +11,7 @@ import {
   type Currency,
   type User,
 } from "@/lib/api";
-import { setTheme } from "@/lib/theme";
+import { parseTheme, setTheme } from "@/lib/theme";
 import { DateField } from "./date-field";
 import { PasswordInput } from "./password-input";
 import { useTheme } from "./theme-toggle";
@@ -372,10 +372,11 @@ export function AccountPanel({
               name="theme"
               value={theme}
               onChange={(event) =>
-                setTheme(event.target.value === "dark" ? "dark" : "light")
+                setTheme(parseTheme(event.target.value))
               }
               className="mt-1.5 w-full rounded-lg border border-slate-200 bg-surface px-3 py-2.5 text-base placeholder:text-sm placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             >
+              <option value="sweet">{t("Sweet")}</option>
               <option value="light">{t("Light")}</option>
               <option value="dark">{t("Dark")}</option>
             </select>

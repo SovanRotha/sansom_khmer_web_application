@@ -52,7 +52,8 @@ export function StreakBadge({ streak }: { streak: Streak }) {
 
   return (
     <div
-      className={`relative flex items-center gap-3 rounded-2xl border px-3.5 py-2 shadow-sm ${
+      data-tint="peach"
+      className={`tint-card relative flex items-center gap-3 rounded-2xl border px-3.5 py-2 shadow-sm ${
         streak.recordedToday ? "border-orange-200 bg-orange-50/70" : "border-slate-200 bg-surface"
       }`}
       title={t("Best streak: {count} days", { count: streak.best })}

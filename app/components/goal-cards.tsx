@@ -7,6 +7,7 @@ import { PandaEmpty } from "./panda";
 import { goalMoney, SavingPlanDialog } from "./saving-plan";
 import { useT, type Translate } from "@/lib/i18n";
 import { formatDate } from "@/lib/language";
+import { recordTint } from "@/lib/tints";
 
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
 
@@ -29,7 +30,7 @@ function GoalCard({ goal, onPlan, onEdit, onDelete }: { goal: Goal; onPlan: () =
   const color = /^#[0-9a-f]{6}$/i.test(goal.color ?? "") ? goal.color! : "#f97316";
 
   return (
-    <article aria-label={goal.name} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
+    <article aria-label={goal.name} data-tint={recordTint(goal.id)} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
       <header className="flex items-center gap-3">
         <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl text-xl" style={{ backgroundColor: `${color}1f` }}>
           {reached ? "🏆" : "🎯"}

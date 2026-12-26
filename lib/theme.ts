@@ -1,13 +1,21 @@
-export type Theme = "light" | "dark";
+/** "sweet" is the colourful default; "light" is the original plain look, and "dark" is for night. */
+export type Theme = "sweet" | "light" | "dark";
+
+export const THEMES: Theme[] = ["sweet", "light", "dark"];
+export const DEFAULT_THEME: Theme = "sweet";
 
 const THEME_KEY = "sansom_theme";
 const listeners = new Set<() => void>();
 
-/** Runs in <head> before the first paint so a saved dark theme never flashes light. */
-export const themeScript = `try{if(localStorage.getItem("${THEME_KEY}")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`;
+function toTheme(value: unknown): Theme {
+  return THEMES.includes(value as Theme) ? (value as Theme) : DEFAULT_THEME;
+}
+
+/** Runs in <head> before the first paint so a saved theme never flashes the default one. */
+export const themeScript = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export function getTheme(): Theme {
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  return toTheme(document.documentElement.dataset.theme);
 }
 
 function applyTheme(theme: Theme): void {
@@ -24,11 +32,16 @@ export function setTheme(theme: Theme): void {
   applyTheme(theme);
 }
 
+/** Turns a saved setting (from the account, or an older version of the site) into a theme. */
+export function parseTheme(value: unknown): Theme {
+  return toTheme(value);
+}
+
 export function subscribeToTheme(listener: () => void): () => void {
   // Keeps other open tabs in step.
   const onStorage = (event: StorageEvent) => {
     if (event.key === THEME_KEY) {
-      applyTheme(event.newValue === "dark" ? "dark" : "light");
+      applyTheme(toTheme(event.newValue));
     }
   };
   listeners.add(listener);

@@ -29,6 +29,7 @@ import {
   type ResourceField,
 } from "./resource-table";
 import { useT } from "@/lib/i18n";
+import { pageTint } from "@/lib/tints";
 
 type ResourceDefinition = ResourceOption &
   {
@@ -387,7 +388,7 @@ export function AuthenticatedDashboard({
 
   return (
     <>
-      <main className="min-h-screen bg-slate-50 text-slate-900">
+      <main className="app-shell min-h-screen bg-slate-50 text-slate-900">
         <div className="flex min-h-screen">
           <aside
             id="workspace-sidebar"
@@ -396,7 +397,7 @@ export function AuthenticatedDashboard({
             onFocus={(event) => showSidebarTip(event.target)}
             onBlur={() => setSidebarTip(null)}
             onScrollCapture={() => setSidebarTip(null)}
-            className={`fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-slate-200/80 bg-surface transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex ${sidebarCollapsed ? "w-20" : "w-64"}`}
+            className={`app-sidebar fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-slate-200/80 bg-surface transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex ${sidebarCollapsed ? "w-20" : "w-64"}`}
           >
             {sidebarCollapsed && sidebarTip && (
               <span
@@ -511,9 +512,9 @@ export function AuthenticatedDashboard({
           </aside>
 
           <section className={`min-w-0 flex-1 transition-[margin] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"}`}>
-            <header className="sticky top-0 z-10 flex items-center justify-between gap-3 overflow-hidden border-b border-orange-100/80 bg-gradient-to-r from-surface via-surface to-orange-50/70 px-4 py-3.5 sm:px-5 shadow-[0_2px_12px_-10px_rgba(15,23,42,0.22)] backdrop-blur lg:px-8">
+            <header className="app-header sticky top-0 z-10 flex items-center justify-between gap-3 overflow-hidden border-b border-orange-100/80 bg-gradient-to-r from-surface via-surface to-orange-50/70 px-4 py-3.5 sm:px-5 shadow-[0_2px_12px_-10px_rgba(15,23,42,0.22)] backdrop-blur lg:px-8">
               <div className="flex min-w-0 items-center gap-3.5">
-                <span className="relative hidden size-11 shrink-0 sm:flex items-center justify-center overflow-hidden rounded-2xl border border-orange-100 bg-surface text-orange-600 shadow-sm shadow-black/5">
+                <span data-tint={pageTint(activePage.pageLabel)} className="page-badge relative hidden size-11 shrink-0 sm:flex items-center justify-center overflow-hidden rounded-2xl border border-orange-100 bg-surface text-orange-600 shadow-sm shadow-black/5">
                   <span className="absolute -right-2 -top-2 size-7 rounded-full bg-orange-100/80" />
                   <svg
                     aria-hidden="true"

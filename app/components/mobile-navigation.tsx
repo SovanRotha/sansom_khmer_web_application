@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FALLBACK_PAGE_ICON, pageIcons, type ResourceOption } from "./resource-navigation";
 import { useT } from "@/lib/i18n";
+import { pageTint, type Tint } from "@/lib/tints";
 
 /** The pages people open most, always one tap away at the bottom of a phone. */
 const TABS: { label: string; short: string }[] = [
@@ -40,12 +41,13 @@ export function MobileNavigation({ groups, activeLabel, onSelect, footer }: { gr
       <nav aria-label={t("Main pages")} className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/80 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-22px_rgba(15,23,42,0.45)] backdrop-blur-md lg:hidden">
         <div className="mx-auto grid max-w-xl px-1" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
           {tabs.map((tab) => (
-            <TabButton key={tab.label} label={t(tab.short)} name={t(tab.label)} icon={pageIcons[tab.label] ?? FALLBACK_PAGE_ICON} active={activeLabel === tab.label} onPress={() => onSelect(tab.label)} />
+            <TabButton key={tab.label} label={t(tab.short)} name={t(tab.label)} icon={pageIcons[tab.label] ?? FALLBACK_PAGE_ICON} tint={pageTint(tab.label)} active={activeLabel === tab.label} onPress={() => onSelect(tab.label)} />
           ))}
           <TabButton
             label={t("More")}
             name={onTab ? t("More pages") : t("More pages, now on {page}", { page: t(activeLabel) })}
             icon={MORE_ICON}
+            tint="lilac"
             active={!onTab}
             expanded={moreOpen}
             onPress={() => setMoreOpen(true)}
@@ -68,7 +70,7 @@ export function MobileNavigation({ groups, activeLabel, onSelect, footer }: { gr
   );
 }
 
-function TabButton({ label, name, icon, active, expanded, onPress }: { label: string; name: string; icon: string; active: boolean; expanded?: boolean; onPress: () => void }) {
+function TabButton({ label, name, icon, tint, active, expanded, onPress }: { label: string; name: string; icon: string; tint: Tint; active: boolean; expanded?: boolean; onPress: () => void }) {
   return (
     <button
       type="button"
@@ -76,12 +78,14 @@ function TabButton({ label, name, icon, active, expanded, onPress }: { label: st
       aria-label={name === label ? undefined : name}
       aria-current={active && expanded === undefined ? "page" : undefined}
       aria-haspopup={expanded === undefined ? undefined : "dialog"}
+      data-tint={tint}
+      data-active={active || undefined}
       className={`group flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 pb-1.5 pt-2 ${focusRing} focus-visible:ring-inset`}
     >
-      <span className={`flex h-8 w-14 max-w-full items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none ${active ? "bg-orange-500 text-white shadow-[0_6px_14px_-8px_rgba(234,88,12,0.9)]" : "text-slate-500 group-hover:bg-slate-100 group-hover:text-slate-700"}`}>
+      <span className={`tab-pill tint-icon flex h-8 w-14 max-w-full items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none ${active ? "bg-orange-500 text-white shadow-[0_6px_14px_-8px_rgba(234,88,12,0.9)]" : "text-slate-500 group-hover:bg-slate-100 group-hover:text-slate-700"}`}>
         <PageIcon path={icon} className="size-[21px]" />
       </span>
-      <span className={`w-full truncate text-center text-[11px] leading-4 tracking-tight max-[359px]:text-[10px] max-[359px]:tracking-tighter ${active ? "font-bold text-orange-700" : "font-medium text-slate-500"}`}>{label}</span>
+      <span className={`tab-label w-full truncate text-center text-[11px] leading-4 tracking-tight max-[359px]:text-[10px] max-[359px]:tracking-tighter ${active ? "font-bold text-orange-700" : "font-medium text-slate-500"}`}>{label}</span>
     </button>
   );
 }
@@ -127,10 +131,11 @@ function AllPagesSheet({ groups, activeLabel, onClose, onSelect, footer }: { gro
                   <button
                     type="button"
                     aria-current={active ? "page" : undefined}
+                    data-tint={pageTint(resource.label)}
                     onClick={() => onSelect(resource.label)}
                     className={`flex h-full min-h-[92px] w-full flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-3 text-center transition active:scale-[0.97] motion-reduce:transition-none ${focusRing} ${active ? "border-orange-200 bg-orange-50" : "border-slate-200 bg-surface hover:border-orange-200 hover:bg-orange-50/50"}`}
                   >
-                    <span className={`flex size-11 items-center justify-center rounded-xl ${active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600"}`}>
+                    <span className={`tint-tile flex size-11 items-center justify-center rounded-xl ${active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600"}`}>
                       <PageIcon path={pageIcons[resource.label] ?? FALLBACK_PAGE_ICON} className="size-[22px]" />
                     </span>
                     <span className={`text-xs leading-tight ${active ? "font-bold text-orange-700" : "font-medium text-slate-700"}`}>{t(resource.label)}</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/lib/i18n";
+import { pageTint } from "@/lib/tints";
 
 export type ResourceOption = {
   label: string;
@@ -123,6 +124,7 @@ function NavigationButton({
       onClick={() => onSelect(resource)}
       aria-current={active ? "page" : undefined}
       data-sidebar-tip={t(resource.label)}
+      data-tint={pageTint(resource.label)}
       className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-1 ${collapsed ? "justify-center" : ""} ${
         active
           ? "bg-orange-50 font-semibold text-orange-800 ring-1 ring-inset ring-orange-100 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-orange-500"
@@ -137,7 +139,7 @@ function NavigationButton({
         strokeWidth="1.7"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className={`size-[18px] shrink-0 ${active ? "text-orange-600" : "text-slate-400 group-hover:text-slate-600"}`}
+        className={`tint-icon size-[18px] shrink-0 ${active ? "text-orange-600" : "text-slate-400 group-hover:text-slate-600"}`}
       >
         <path d={iconPath ?? FALLBACK_PAGE_ICON} />
       </svg>

@@ -48,7 +48,7 @@ export function Icon({ name, className = "size-4" }: { name: IconName; className
 /** A small tinted tile holding an icon, set before a card's title. */
 export function IconTile({ name, className = "bg-orange-50 text-orange-600" }: { name: IconName; className?: string }) {
   return (
-    <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${className}`}>
+    <span className={`icon-tile flex size-8 shrink-0 items-center justify-center rounded-lg ${className}`}>
       <Icon name={name} />
     </span>
   );

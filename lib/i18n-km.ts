@@ -68,6 +68,7 @@ export const km: Record<string, string> = {
   "Add a currency before saving your preferences.": "សូមបន្ថែមរូបិយប័ណ្ណ មុនពេលរក្សាទុកចំណូលចិត្ត។",
   "Go to currencies": "ទៅកាន់រូបិយប័ណ្ណ",
   "Theme": "រូបរាង",
+  "Sweet": "ផ្អែម",
   "Light": "ភ្លឺ",
   "Dark": "ងងឹត",
   "Time zone": "តំបន់ម៉ោង",

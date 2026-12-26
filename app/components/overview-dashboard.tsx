@@ -442,11 +442,12 @@ function UploadCard({ onUpload }: { onUpload: (file?: File) => void }) {
       }}
       onDragLeave={() => setOver(false)}
       onDrop={() => setOver(false)}
-      className={`${cardClass} flex flex-col gap-3 border-dashed p-4 transition sm:flex-row sm:items-center sm:gap-4 ${
+      data-tint="mint"
+      className={`${cardClass} tint-card flex flex-col gap-3 border-dashed p-4 transition sm:flex-row sm:items-center sm:gap-4 ${
         over ? "border-orange-400 bg-orange-50" : "border-slate-300"
       }`}
     >
-      <span aria-hidden="true" className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 sm:flex">
+      <span aria-hidden="true" className="icon-tile hidden size-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 sm:flex">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
           <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" />
           <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
@@ -1174,7 +1175,7 @@ export function OverviewDashboard({
       {onUpload && <UploadCard onUpload={onUpload} />}
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
-        <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
+        <article data-tint="lilac" className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
               <h2 className="flex items-center gap-2 text-sm text-slate-500"><IconTile name="wallet" />{t("Total balance")}</h2>
@@ -1203,7 +1204,7 @@ export function OverviewDashboard({
           </div>
         </article>
 
-        <article className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-slate-900 xl:col-span-3">
+        <article data-tint="pink" className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-slate-900 xl:col-span-3">
           <div>
             <h2 className="flex items-center gap-2 text-sm text-orange-800">
               <IconTile name="savings" className="bg-white/70 text-orange-600" />
@@ -1229,7 +1230,7 @@ export function OverviewDashboard({
           </div>
         </article>
 
-        <article className={`${cardClass} p-5 md:col-span-2 xl:col-span-4`}>
+        <article data-tint="mint" className={`${cardClass} p-5 md:col-span-2 xl:col-span-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="trend" className="bg-emerald-50 text-emerald-600" />{t("Income vs expenses")}</h2>
             <div className="flex gap-3">
@@ -1263,7 +1264,7 @@ export function OverviewDashboard({
       </section>
 
       <section className="grid gap-4 xl:grid-cols-12">
-        <article className={`${cardClass} flex flex-col p-5 xl:col-span-8`}>
+        <article data-tint="peach" className={`${cardClass} flex flex-col p-5 xl:col-span-8`}>
           <div className="-mx-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 pb-4">
             <h2 className="flex items-center gap-2 font-semibold"><IconTile name="wallet" className="bg-rose-50 text-rose-700" />{t("Spend {period}", { period: periodName(period) })}</h2>
             <div className="flex items-center gap-2">
@@ -1376,7 +1377,7 @@ export function OverviewDashboard({
         </article>
 
         <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
-          <article className={`${cardClass} p-5`}>
+          <article data-tint="sky" className={`${cardClass} p-5`}>
             <h2 className="flex items-center gap-2 border-b border-slate-200 pb-3 text-sm font-semibold">
               <IconTile name="swap" className="bg-sky-50 text-sky-600" />
               {t("Money in and out")}
@@ -1413,7 +1414,7 @@ export function OverviewDashboard({
             </dl>
           </article>
 
-          <article className={`${cardClass} p-5`}>
+          <article data-tint="lemon" className={`${cardClass} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold"><IconTile name="gauge" />{t("Spending pace")}</h2>
               <div className="flex gap-3">
@@ -1448,7 +1449,7 @@ export function OverviewDashboard({
       </section>
 
       <section className="grid gap-4 xl:grid-cols-12">
-        <article className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
+        <article data-tint="lilac" className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 font-semibold"><IconTile name="pie" className="bg-rose-50 text-rose-700" />{t("Category distribution")}</h2>
@@ -1517,7 +1518,7 @@ export function OverviewDashboard({
           </div>
         </article>
 
-        <article className={`${cardClass} flex flex-col p-5 xl:col-span-7`}>
+        <article data-tint="pink" className={`${cardClass} flex flex-col p-5 xl:col-span-7`}>
           <h2 className="flex items-center gap-2 font-semibold"><IconTile name="list" className="bg-indigo-100 text-indigo-600" />{t("All categories")}</h2>
           <p className="mt-0.5 text-xs text-slate-500">{t("Tap to see details")}</p>
           {report.categoryRows.length ? (
@@ -1633,7 +1634,7 @@ export function OverviewDashboard({
         </article>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
+      <section data-tint="sky" className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
             <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="calendar" />{t("Recent transactions")}</h2>
@@ -1684,7 +1685,7 @@ export function OverviewDashboard({
       </section>
 
       <section className="grid gap-4 lg:grid-cols-3">
-        <article className={`${cardClass} p-5`}>
+        <article data-tint="mint" className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="chart" className="bg-amber-50 text-amber-600" />{t("Budget progress")}</h2>
@@ -1723,7 +1724,7 @@ export function OverviewDashboard({
           </div>
         </article>
 
-        <article className={`${cardClass} p-5`}>
+        <article data-tint="pink" className={`${cardClass} p-5`}>
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="flex items-center gap-2 font-semibold text-slate-900"><IconTile name="target" className="bg-emerald-50 text-emerald-600" />{t("Savings goals")}</h2>
@@ -1772,7 +1773,7 @@ export function OverviewDashboard({
           </div>
         </article>
 
-        <article className={`${cardClass} relative flex flex-col justify-between p-5`}>
+        <article data-tint="lemon" className={`${cardClass} relative flex flex-col justify-between p-5`}>
           <PandaFace className="panda-float absolute right-4 top-4 size-14" />
           <div>
             <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
