@@ -224,6 +224,13 @@ const spendingViews: { id: SpendingView; label: string; icon: string }[] = [
   { id: "table", label: "Table", icon: "M4 5.5h16v13H4zM4 10h16M4 14.2h16M10 5.5v13" },
 ];
 
+/** The three-letter code to format money with, from the code or else the name. */
+function currencyCodeOf(currency: Currency): string {
+  const stored = currency.code.trim().toUpperCase();
+  const fromName = currency.name.trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(stored) ? stored : /^[A-Z]{3}$/.test(fromName) ? fromName : stored || "USD";
+}
+
 function periodName(period: Period): string {
   return tNow(period === "week" ? "this week" : period === "month" ? "this month" : "this year");
 }
@@ -537,6 +544,8 @@ export function OverviewDashboard({
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [spendingView, setSpendingView] = useCachedState<SpendingView>("overview:view", "calendar");
   const [data, setData] = useCachedState<OverviewData | null>("overview", null);
+  /** The account the balance card shows, or null for all of them. */
+  const [balanceAccountId, setBalanceAccountId] = useCachedState<number | null>("overview:balance-account", null);
   const [loading, setLoading] = useState(() => !isPageCached("overview"));
   const [error, setError] = useState<string | null>(null);
 
@@ -624,13 +633,7 @@ export function OverviewDashboard({
     const targetCurrency = data.currencies.find(
       (currency) => currency.id === targetCurrencyId,
     );
-    const storedCurrencyCode = targetCurrency?.code.trim().toUpperCase() ?? "";
-    const currencyNameCode = targetCurrency?.name.trim().toUpperCase() ?? "";
-    const currencyCode = /^[A-Z]{3}$/.test(storedCurrencyCode)
-      ? storedCurrencyCode
-      : /^[A-Z]{3}$/.test(currencyNameCode)
-        ? currencyNameCode
-        : storedCurrencyCode || "USD";
+    const currencyCode = targetCurrency ? currencyCodeOf(targetCurrency) : "USD";
     const currencySymbol = targetCurrency?.symbol ?? "$";
     const hasValidCurrencyCode = /^[A-Z]{3}$/i.test(currencyCode);
     const currencyLabel = hasValidCurrencyCode
@@ -708,50 +711,70 @@ export function OverviewDashboard({
     const savingsRate = income > 0 ? (savings / income) * 100 : 0;
 
     const activeAccounts = data.accounts.filter((account) => account.is_active);
-    /** The same rule as each account's own balance: every movement counts, whatever its day. */
-    const movement = (accountId: number | null, date: Date, amount: number) =>
-      activeAccounts.some((account) => account.id === accountId) ? [{ date, amount }] : [];
-    const openings = activeAccounts.map((account) => {
-      const openingDate = parseDate(account.opening_balance_date);
-      const amount = amountInTarget(Number(account.opening_balance), account.currency_id, openingDate) ?? 0;
-      // Money that moved earlier came out of the opening amount, so the trend starts with it.
-      const date = entries.reduce(
-        (earliest, entry) =>
-          [entry.transaction.account_id, entry.transaction.transfer_account_id].includes(account.id) && entry.date < earliest
-            ? entry.date
-            : earliest,
-        openingDate,
-      );
-      return { date, amount };
-    });
-    const balanceChanges = [
-      ...openings,
-      ...entries.flatMap(({ transaction, date, income: isIn, expense: isOut, amount }) => {
-        if (isIn || isOut) return movement(transaction.account_id, date, isIn ? amount : -amount);
-        if (!transaction.type.toLowerCase().includes("transfer")) return [];
-        const destination = data.accounts.find((account) => account.id === transaction.transfer_account_id);
-        const received = destination && transaction.transfer_amount
-          ? (amountInTarget(Number(transaction.transfer_amount), destination.currency_id, date) ?? 0)
-          : amount;
-        return [
-          ...movement(transaction.account_id, date, -amount),
-          ...movement(transaction.transfer_account_id, date, received),
-        ];
-      }),
-    ];
-    const previousBalance = sum(
-      balanceChanges
-        .filter((change) => change.date < range.start)
-        .map((change) => change.amount),
-    );
-    const dailyBalance = dailyIncome.map(() => 0);
-    balanceChanges.forEach((change) => {
-      if (change.date >= range.start && change.date <= range.end) {
-        dailyBalance[daysBetween(range.start, change.date)] += change.amount;
-      }
-    });
-    const balanceTrend = runningTotal(dailyBalance, previousBalance);
-    const balance = balanceTrend[balanceTrend.length - 1];
+    /**
+     * The balance of some accounts in one currency, day by day. The same rule as each account's
+     * own balance: every movement counts, whatever its day.
+     */
+    const balanceOf = (chosen: FinancialAccount[], currencyId: number) => {
+      const ids = new Set(chosen.map((account) => account.id));
+      // Amounts without an exchange rate are left out, as in every other total.
+      const inCurrency = (amount: number, fromCurrencyId: number, date: Date) =>
+        convertAmount(amount, fromCurrencyId, currencyId, data.exchangeRates, date) ?? 0;
+      const movement = (accountId: number | null, date: Date, amount: number) =>
+        accountId !== null && ids.has(accountId) ? [{ date, amount }] : [];
+      const openings = chosen.map((account) => {
+        const openingDate = parseDate(account.opening_balance_date);
+        const amount = inCurrency(Number(account.opening_balance), account.currency_id, openingDate);
+        // Money that moved earlier came out of the opening amount, so the trend starts with it.
+        const date = entries.reduce(
+          (earliest, entry) =>
+            [entry.transaction.account_id, entry.transaction.transfer_account_id].includes(account.id) && entry.date < earliest
+              ? entry.date
+              : earliest,
+          openingDate,
+        );
+        return { date, amount };
+      });
+      const changes = [
+        ...openings,
+        ...entries.flatMap(({ transaction, date, income: isIn, expense: isOut }) => {
+          const amount = inCurrency(Number(transaction.amount), transaction.currency_id, date);
+          if (isIn || isOut) return movement(transaction.account_id, date, isIn ? amount : -amount);
+          if (!transaction.type.toLowerCase().includes("transfer")) return [];
+          const destination = data.accounts.find((account) => account.id === transaction.transfer_account_id);
+          const received = destination && transaction.transfer_amount
+            ? inCurrency(Number(transaction.transfer_amount), destination.currency_id, date)
+            : amount;
+          return [
+            ...movement(transaction.account_id, date, -amount),
+            ...movement(transaction.transfer_account_id, date, received),
+          ];
+        }),
+      ];
+      const before = sum(changes.filter((change) => change.date < range.start).map((change) => change.amount));
+      const daily = dailyIncome.map(() => 0);
+      changes.forEach((change) => {
+        if (change.date >= range.start && change.date <= range.end) {
+          daily[daysBetween(range.start, change.date)] += change.amount;
+        }
+      });
+      const trend = runningTotal(daily, before);
+      return { balance: trend[trend.length - 1], previousBalance: before, trend };
+    };
+    const total = balanceOf(activeAccounts, targetCurrencyId);
+    const { balance, previousBalance } = total;
+    const balanceTrend = total.trend;
+    // One account is shown in its own currency, as on its own card.
+    const chosenAccount = activeAccounts.find((account) => account.id === balanceAccountId);
+    const chosenCurrency = chosenAccount && data.currencies.find((currency) => currency.id === chosenAccount.currency_id);
+    const accountBalance = chosenAccount
+      ? {
+          name: chosenAccount.name,
+          currencyCode: chosenCurrency ? currencyCodeOf(chosenCurrency) : currencyCode,
+          currencySymbol: chosenCurrency?.symbol ?? currencySymbol,
+          ...balanceOf([chosenAccount], chosenAccount.currency_id),
+        }
+      : null;
     // Running totals include the opening value, so even day one draws a line.
     const trendLabels = [
       t("Start"),
@@ -969,6 +992,7 @@ export function OverviewDashboard({
       savingsRate,
       trendLabels,
       balanceTrend,
+      accountBalance,
       incomeTrend: runningTotal(dailyIncome),
       expenseTrend: runningTotal(dailyExpenses),
       previousExpenseTrend: runningTotal(previousDailyExpenses),
@@ -980,7 +1004,7 @@ export function OverviewDashboard({
       upcomingBills,
       latestTransactions,
     };
-  }, [data, period, user.settings?.default_currency_id, t]);
+  }, [data, period, balanceAccountId, user.settings?.default_currency_id, t]);
 
   const categoryPage = usePagination(report?.categoryRows ?? [], "overview:categories");
 
@@ -1044,6 +1068,17 @@ export function OverviewDashboard({
 
   const money = (value: number) =>
     formatMoney(value, report.currencyCode, report.currencySymbol);
+  const shownBalance = report.accountBalance ?? {
+    name: null,
+    balance: report.balance,
+    previousBalance: report.previousBalance,
+    trend: report.balanceTrend,
+  };
+  const balanceMoney = (value: number) =>
+    report.accountBalance
+      ? formatMoney(value, report.accountBalance.currencyCode, report.accountBalance.currencySymbol)
+      : money(value);
+  const balanceAccounts = data?.accounts.filter((account) => account.is_active) ?? [];
   // Small tiles shorten very large amounts; the full figure stays in the title.
   const tileMoney = (value: number) =>
     Math.abs(value) >= 1_000_000
@@ -1178,25 +1213,46 @@ export function OverviewDashboard({
         <article data-tint="lilac" className={`${cardClass} flex flex-col p-5 xl:col-span-5`}>
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
-              <h2 className="flex items-center gap-2 text-sm text-slate-500"><IconTile name="wallet" />{t("Total balance")}</h2>
+              <h2 className="flex items-center gap-2 text-sm text-slate-500">
+                <IconTile name="wallet" />
+                {balanceAccounts.length > 1 ? (
+                  <select
+                    aria-label={t("Show the balance of")}
+                    value={report.accountBalance ? String(balanceAccountId) : ""}
+                    onChange={(event) => setBalanceAccountId(event.target.value ? Number(event.target.value) : null)}
+                    className="min-w-0 max-w-full cursor-pointer truncate rounded-lg border border-slate-200 bg-surface/70 py-1 pl-2 pr-7 text-sm text-slate-600 transition hover:border-slate-300"
+                  >
+                    <option value="">{t("Total balance")}</option>
+                    {balanceAccounts.map((account) => (
+                      <option key={account.id} value={account.id}>{account.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  t("Total balance")
+                )}
+              </h2>
               <p className="mt-1 break-words text-3xl font-semibold tracking-tight">
-                <CountUp value={report.balance} format={money} />
+                <CountUp value={shownBalance.balance} format={balanceMoney} />
               </p>
             </div>
-            <Delta current={report.balance} previous={report.previousBalance} />
+            <Delta current={shownBalance.balance} previous={shownBalance.previousBalance} />
           </div>
           <div className="mt-auto pt-3">
             <TrendChart
               sparkline
-              label={t("Total balance {period}", { period: periodName(period) })}
+              label={
+                shownBalance.name
+                  ? t("{name} balance {period}", { name: shownBalance.name, period: periodName(period) })
+                  : t("Total balance {period}", { period: periodName(period) })
+              }
               labels={report.trendLabels}
               height={96}
-              formatValue={money}
+              formatValue={balanceMoney}
               series={[
                 {
                   label: t("Balance"),
                   color: balanceColor,
-                  values: report.balanceTrend,
+                  values: shownBalance.trend,
                   area: true,
                 },
               ]}

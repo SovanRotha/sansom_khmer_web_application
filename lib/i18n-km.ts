@@ -519,6 +519,8 @@ export const km: Record<string, string> = {
   "Currency code “{code}” is invalid. Update it to a three-letter code in Currencies & rates for correct formatting.": "កូដរូបិយប័ណ្ណ “{code}” មិនត្រឹមត្រូវទេ។ សូមកែជាកូដបីអក្សរ នៅក្នុងរូបិយប័ណ្ណ និងអត្រា ដើម្បីបង្ហាញបានត្រឹមត្រូវ។",
   "Total balance": "សមតុល្យសរុប",
   "Total balance {period}": "សមតុល្យសរុប{period}",
+  "Show the balance of": "បង្ហាញសមតុល្យរបស់",
+  "{name} balance {period}": "សមតុល្យ {name} {period}",
   "Overspent": "ចាយលើស",
   "Savings": "ការសន្សំ",
   "Savings rate": "អត្រាសន្សំ",
