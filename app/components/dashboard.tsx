@@ -694,7 +694,7 @@ const resources: ResourceDefinition[] = [
 const resourcesWithoutAi = resources.filter(({ aiPage, aiInsightsPage }) => !aiPage && !aiInsightsPage);
 
 /** The welcome page: what Sansom is beside the sign-in card. On phones the card comes first. */
-function PublicView({ intro, children, className = "" }: { intro?: ReactNode; children: ReactNode; className?: string }) {
+function PublicView({ intro, about, children, className = "" }: { intro?: ReactNode; about?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <main className={`relative min-h-screen overflow-hidden bg-slate-50 px-4 py-10 sm:py-14 ${className}`}>
       <LanguageToggle className="absolute right-4 top-4 z-10" />
@@ -705,11 +705,12 @@ function PublicView({ intro, children, className = "" }: { intro?: ReactNode; ch
         {intro}
         <div className="order-first min-w-0 lg:order-none">{children}</div>
       </div>
+      {about}
     </main>
   );
 }
 
-export function Dashboard({ intro }: { intro?: ReactNode }) {
+export function Dashboard({ intro, about }: { intro?: ReactNode; about?: ReactNode }) {
   const t = useT();
   const [user, setUser] = useState<User | null>(null);
   // Starts true on the server and in the browser so both render the same HTML.
@@ -737,7 +738,7 @@ export function Dashboard({ intro }: { intro?: ReactNode }) {
         <div className="session-wait min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
           <PandaLoader size="lg" messages={[t("Loading your money…"), t("Counting every riel…"), t("Almost ready…")]} />
         </div>
-        <PublicView intro={intro} className="session-check">
+        <PublicView intro={intro} about={about} className="session-check">
           <div aria-hidden="true" className="mx-auto h-[30rem] w-full max-w-md rounded-3xl border border-slate-200 bg-surface shadow-xl shadow-slate-200/50" />
         </PublicView>
       </>
@@ -757,7 +758,7 @@ export function Dashboard({ intro }: { intro?: ReactNode }) {
 
   if (!user) {
     return (
-      <PublicView intro={intro}>
+      <PublicView intro={intro} about={about}>
         <AuthPanel onAuthenticated={setUser} />
       </PublicView>
     );

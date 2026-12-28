@@ -44,6 +44,11 @@ export const metadata: Metadata = {
     "money manager",
     "bill reminders",
     "personal finance Cambodia",
+    "Khmer money app",
+    "កម្មវិធីកត់ត្រាចំណាយ",
+    "កម្មវិធីសន្សំលុយ",
+    "គ្រប់គ្រងលុយ",
+    "Telegram expense tracker",
   ],
   alternates: { canonical: "/" },
   openGraph: {
@@ -58,6 +63,11 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   formatDetection: { telephone: false, email: false, address: false },
+  // The codes Google Search Console and Bing Webmaster Tools give, set as environment variables on Vercel.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+  },
 };
 
 export const viewport: Viewport = {
