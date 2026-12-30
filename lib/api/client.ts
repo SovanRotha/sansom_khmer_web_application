@@ -3,7 +3,7 @@ import { getLanguage } from "../language";
 import type { ApiValidationErrors } from "./types";
 
 /** The Sansom backend on Railway, used by the live website. */
-const SERVER_API_URL = "https://sansom-back-end-v1.onrender.com/api";
+const SERVER_API_URL = "https://sansombackendv1-production-34298887.up.railway.app/api";
 
 /**
  * Where the backend is. NEXT_PUBLIC_API_URL decides when it is set. Otherwise a page opened on this
