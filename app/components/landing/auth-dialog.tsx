@@ -4,11 +4,13 @@ import { useEffect, useRef } from "react";
 import type { User } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { AuthPanel, type AuthMode } from "../auth-panel";
+import type { TelegramPending } from "../telegram-sign-in";
 
 /** The sign-in card in a window over the page. It opens on the tab that was asked for. */
 export function AuthDialog({
   mode,
   reset = null,
+  resumeTelegram = null,
   onClose,
   onAuthenticated,
 }: {
@@ -16,6 +18,8 @@ export function AuthDialog({
   mode: AuthMode | null;
   /** From a reset link: open on the new-password form. */
   reset?: { token: string; email: string } | null;
+  /** A Telegram sign-in from before the page reloaded: open on its waiting card. */
+  resumeTelegram?: TelegramPending | null;
   onClose: () => void;
   onAuthenticated: (user: User) => void;
 }) {
@@ -56,7 +60,15 @@ export function AuthDialog({
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11" /></svg>
           </button>
-          {mode && <AuthPanel key={reset ? "reset" : mode} initialMode={mode} reset={reset} onAuthenticated={onAuthenticated} />}
+          {mode && (
+            <AuthPanel
+              key={reset ? "reset" : resumeTelegram ? `telegram-${resumeTelegram.login.key}` : mode}
+              initialMode={mode}
+              reset={reset}
+              resumeTelegram={resumeTelegram}
+              onAuthenticated={onAuthenticated}
+            />
+          )}
         </div>
       </div>
     </dialog>

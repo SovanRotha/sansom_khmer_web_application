@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { User } from "@/lib/api";
 import type { AuthMode } from "../auth-panel";
+import { forgetPendingTelegram, pendingTelegramFrom, pendingTelegramText } from "../telegram-sign-in";
 import { Audience } from "./audience";
 import { AuthDialog } from "./auth-dialog";
 import { FaqSection } from "./faq-section";
@@ -27,6 +28,10 @@ export function LandingPage({ onAuthenticated, className = "" }: { onAuthenticat
   const [resetClosed, setResetClosed] = useState(false);
   // A reset link (…/?reset=…&email=…) opens straight on the new-password form.
   const reset = authMode === null && resetLink && !resetClosed ? resetLink : null;
+  // A Telegram sign-in that was waiting when the page reloaded, as phones do while someone is in Telegram.
+  const pendingTelegram = usePendingTelegram();
+  const [telegramClosed, setTelegramClosed] = useState(false);
+  const resumeTelegram = !reset && authMode === null && pendingTelegram && !telegramClosed ? pendingTelegram : null;
 
   function closeAuth() {
     setAuthMode(null);
@@ -34,6 +39,9 @@ export function LandingPage({ onAuthenticated, className = "" }: { onAuthenticat
       setResetClosed(true);
       forgetResetLink();
     }
+    // Closing the window gives up a Telegram sign-in that was waiting.
+    forgetPendingTelegram();
+    setTelegramClosed(true);
   }
 
   function authenticated(user: User) {
@@ -62,7 +70,13 @@ export function LandingPage({ onAuthenticated, className = "" }: { onAuthenticat
       </main>
       <LandingFooter />
 
-      <AuthDialog mode={reset ? "login" : authMode} reset={reset} onClose={closeAuth} onAuthenticated={authenticated} />
+      <AuthDialog
+        mode={reset || resumeTelegram ? "login" : authMode}
+        reset={reset}
+        resumeTelegram={resumeTelegram}
+        onClose={closeAuth}
+        onAuthenticated={authenticated}
+      />
     </div>
   );
 }
@@ -79,6 +93,12 @@ function useResetLink(): { token: string; email: string } | null {
     const email = params.get("email");
     return token && email ? { token, email } : null;
   }, [search]);
+}
+
+/** The Telegram sign-in kept from before a reload, read once the page is in the browser. */
+function usePendingTelegram() {
+  const text = useSyncExternalStore(subscribeToNothing, pendingTelegramText, () => null);
+  return useMemo(() => pendingTelegramFrom(text), [text]);
 }
 
 /** Takes the reset token out of the address, so it is not left in the history or shared by accident. */

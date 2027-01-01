@@ -1,14 +1,21 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, authApi, type TelegramLoginStart, type User } from "@/lib/api";
+import { ApiError, authApi, type User } from "@/lib/api";
 import { useAppStatus } from "@/lib/app-status";
 import { ForgotPasswordForm, ResetPasswordForm } from "./auth-recovery";
 import { BrandMark } from "./brand-mark";
 import { GoogleSignInButton, googleSignInAvailable } from "./google-sign-in";
 import { PandaPeek } from "./panda";
 import { PasswordInput } from "./password-input";
-import { TelegramSignIn, TelegramSignInButton } from "./telegram-sign-in";
+import {
+  forgetPendingTelegram,
+  opensTelegramInTab,
+  rememberPendingTelegram,
+  TelegramSignIn,
+  TelegramSignInButton,
+  type TelegramPending,
+} from "./telegram-sign-in";
 import { useT } from "@/lib/i18n";
 
 export type AuthMode = "login" | "register";
@@ -19,6 +26,8 @@ type AuthPanelProps = {
   initialMode?: AuthMode;
   /** From a reset link: opens on the new-password form. */
   reset?: { token: string; email: string } | null;
+  /** A Telegram sign-in from before the page reloaded: opens on its waiting card. */
+  resumeTelegram?: TelegramPending | null;
 };
 
 /**
@@ -40,13 +49,13 @@ function CollapsibleField({ open, children }: { open: boolean; children: ReactNo
   );
 }
 
-export function AuthPanel({ onAuthenticated, initialMode = "login", reset = null }: AuthPanelProps) {
+export function AuthPanel({ onAuthenticated, initialMode = "login", reset = null, resumeTelegram = null }: AuthPanelProps) {
   const t = useT();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   // The sign-in and register form, or getting back into an account.
-  const [view, setView] = useState<"form" | "forgot" | "reset" | "telegram">(reset ? "reset" : "form");
+  const [view, setView] = useState<"form" | "forgot" | "reset" | "telegram">(reset ? "reset" : resumeTelegram ? "telegram" : "form");
   const formRef = useRef<HTMLFormElement>(null);
-  const [telegram, setTelegram] = useState<{ login: TelegramLoginStart; remember: boolean } | null>(null);
+  const [telegram, setTelegram] = useState<TelegramPending | null>(resumeTelegram);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // The panda covers its eyes while a hidden password is being typed.
@@ -72,14 +81,17 @@ export function AuthPanel({ onAuthenticated, initialMode = "login", reset = null
     setError(null);
     setSubmitting(true);
     const remember = telegram?.remember ?? rememberChoice();
-    // Opened now, while the click still counts, so the browser does not block it; filled in below.
-    const tab = window.open("", "_blank");
+    // A computer opens Telegram in a new tab now, while the click still counts, so it is not blocked.
+    // A phone does not: the extra tab is where the person would come back to, not this page.
+    const tab = opensTelegramInTab() ? window.open("", "_blank") : null;
     if (tab) tab.opener = null;
 
     try {
       const login = await authApi.telegramStart();
       if (tab) tab.location.href = login.url;
-      setTelegram({ login, remember });
+      const pending = { login, remember, openedTab: tab !== null };
+      rememberPendingTelegram(pending);
+      setTelegram(pending);
       setView("telegram");
     } catch (caughtError) {
       tab?.close();
@@ -164,9 +176,14 @@ export function AuthPanel({ onAuthenticated, initialMode = "login", reset = null
           key={telegram.login.key}
           login={telegram.login}
           remember={telegram.remember}
-          onAuthenticated={onAuthenticated}
+          openedTab={telegram.openedTab}
+          onAuthenticated={(user) => {
+            forgetPendingTelegram();
+            onAuthenticated(user);
+          }}
           onRetry={signInWithTelegram}
           onBack={() => {
+            forgetPendingTelegram();
             setTelegram(null);
             setView("form");
           }}

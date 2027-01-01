@@ -6,11 +6,72 @@ import { useT } from "@/lib/i18n";
 import { PasswordInput } from "./password-input";
 
 const CHECK_EVERY_MS = 2000;
+/** How long the server keeps a confirmed Telegram waiting for its email, as TelegramLogin::FINISH_SECONDS. */
+const FINISH_SECONDS = 600;
 const inputClass =
   "mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
 const submitClass =
   "w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60";
 const linkClass = "rounded-lg font-semibold text-orange-700 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
+
+const PENDING_KEY = "sansom_telegram_sign_in";
+
+/** A Telegram sign-in still waiting for its answer, and whether the card opened Telegram in a tab of its own. */
+export type TelegramPending = { login: TelegramLoginStart; remember: boolean; openedTab: boolean };
+
+/**
+ * Kept for this tab only. A phone browser often reloads the page while the person is away in
+ * Telegram; this lets the page pick the sign-in up again instead of starting over.
+ */
+export function rememberPendingTelegram(pending: TelegramPending): void {
+  try {
+    const keepUntil = Date.now() + (pending.login.expires_in + FINISH_SECONDS) * 1000;
+    window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ login: pending.login, remember: pending.remember, keepUntil }));
+  } catch {
+    // Storage turned off: the sign-in still works while the page stays open.
+  }
+}
+
+export function forgetPendingTelegram(): void {
+  savedWhenLoaded = null;
+  try {
+    window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+/** What was saved when the page loaded; a sign-in started since then is already on screen. */
+let savedWhenLoaded: string | null | undefined;
+
+/** The saved text as it was when the page loaded, so it can feed useSyncExternalStore; read it with pendingTelegramFrom. */
+export function pendingTelegramText(): string | null {
+  if (savedWhenLoaded === undefined) {
+    try {
+      savedWhenLoaded = window.sessionStorage.getItem(PENDING_KEY);
+    } catch {
+      savedWhenLoaded = null;
+    }
+  }
+  return savedWhenLoaded;
+}
+
+export function pendingTelegramFrom(text: string | null): TelegramPending | null {
+  if (!text) return null;
+  try {
+    const saved = JSON.parse(text) as { login?: TelegramLoginStart; remember?: boolean; keepUntil?: number };
+    if (!saved.login?.key || !saved.login.secret || typeof saved.keepUntil !== "number" || saved.keepUntil < Date.now()) return null;
+    // After a reload the tab that showed Telegram, if any, belongs to nobody any more.
+    return { login: saved.login, remember: saved.remember !== false, openedTab: false };
+  } catch {
+    return null;
+  }
+}
+
+/** Phones and tablets open Telegram from a tap on the card, not in an extra browser tab. */
+export function opensTelegramInTab(): boolean {
+  return !window.matchMedia("(pointer: coarse)").matches;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Can’t reach Sansom right now. Please try again.";
@@ -49,12 +110,15 @@ export function TelegramSignInButton({ onClick, disabled = false }: { onClick: (
 export function TelegramSignIn({
   login,
   remember,
+  openedTab,
   onAuthenticated,
   onBack,
   onRetry,
 }: {
   login: TelegramLoginStart;
   remember: boolean;
+  /** Telegram was opened in a tab of its own; otherwise the person opens it from the card. */
+  openedTab: boolean;
   onAuthenticated: (user: User) => void;
   onBack: () => void;
   onRetry: () => void;
@@ -70,26 +134,50 @@ export function TelegramSignIn({
   useEffect(() => {
     if (state.step !== "waiting") return;
     let stopped = false;
+    let checking = false;
     let timer = 0;
+    const later = (ms: number) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, ms);
+    };
     const check = () => {
+      if (checking) return;
+      checking = true;
       authApi
         .telegramCheck({ key: login.key, secret: login.secret, remember })
         .then((result) => {
           if (stopped) return;
-          if (result.status === "pending") timer = window.setTimeout(check, CHECK_EVERY_MS);
+          if (result.status === "pending") later(CHECK_EVERY_MS);
           else if (result.status === "signed_in") signedIn.current(result.user);
           else if (result.status === "needs_account") setState({ step: "finish", name: result.name });
-          else setState({ step: result.status });
+          else {
+            forgetPendingTelegram();
+            setState({ step: result.status });
+          }
         })
         .catch(() => {
           // A dropped connection: keep waiting, a little slower.
-          if (!stopped) timer = window.setTimeout(check, CHECK_EVERY_MS * 2);
+          if (!stopped) later(CHECK_EVERY_MS * 2);
+        })
+        .finally(() => {
+          checking = false;
         });
     };
-    timer = window.setTimeout(check, CHECK_EVERY_MS);
+    // Back from Telegram: ask at once instead of waiting for the next turn.
+    const comeBack = () => {
+      if (document.visibilityState === "visible" && !stopped) {
+        window.clearTimeout(timer);
+        check();
+      }
+    };
+    check();
+    document.addEventListener("visibilitychange", comeBack);
+    window.addEventListener("pageshow", comeBack);
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", comeBack);
+      window.removeEventListener("pageshow", comeBack);
     };
   }, [state.step, login, remember]);
 
@@ -121,7 +209,11 @@ export function TelegramSignIn({
   return (
     <div className="auth-swap">
       <h2 className="text-2xl font-semibold leading-9 tracking-tight text-slate-950 sm:text-3xl">{t("Confirm in Telegram")}</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-500">{t("Telegram opened the Sansom bot. Tap Start, then tap Yes if the code there matches this one.")}</p>
+      <p className="mt-2 text-sm leading-6 text-slate-500">
+        {openedTab
+          ? t("Telegram opened the Sansom bot. Tap Start, then tap Yes if the code there matches this one.")
+          : t("Tap Open Telegram below, then tap Start in the Sansom bot. Tap Yes if the code there matches this one.")}
+      </p>
 
       <div className="mt-6 rounded-2xl border border-sky-200 bg-sky-50 p-5 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-800">{t("Your code")}</p>
@@ -134,14 +226,15 @@ export function TelegramSignIn({
         </p>
       </div>
 
+      {/* On a phone a plain tap hands the link to the Telegram app and this page stays where it is. */}
       <a
         href={login.url}
-        target="_blank"
+        target={openedTab ? "_blank" : undefined}
         rel="noopener noreferrer"
         className="mt-5 flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#229ED9] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1c8cc2] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-200"
       >
         <TelegramLogo />
-        {t("Open Telegram again")}
+        {openedTab ? t("Open Telegram again") : t("Open Telegram")}
       </a>
       <p className="mt-5 text-center text-sm text-slate-500">
         {t("Not you, or changed your mind?")}{" "}
