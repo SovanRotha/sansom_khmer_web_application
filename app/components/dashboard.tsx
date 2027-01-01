@@ -67,6 +67,7 @@ type ResourceDefinition = ResourceOption & {
   aiInsightsPage?: boolean;
   usdRatesPage?: boolean;
   feedbackPage?: boolean;
+  rentalsPage?: boolean;
   pageLabel: string;
   pageGroup: string;
   description?: string;
@@ -682,6 +683,15 @@ const resources: ResourceDefinition[] = [
       description: "What is due, and when.",
     },
   ),  {
+    label: "Rentals",
+    group: "Business",
+    fields: [],
+    rentalsPage: true,
+    pageLabel: "Rentals",
+    pageGroup: "Business",
+    description: "Rooms you rent out, their bills and who has paid.",
+  },
+  {
     label: "Feedback",
     group: "Support",
     fields: [],

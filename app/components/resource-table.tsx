@@ -164,6 +164,15 @@ function initialFieldValue(field: ResourceField): string | number | boolean {
   return field.defaultValue ?? (field.type === "boolean" ? false : field.type === "color" ? "#6366f1" : "");
 }
 
+/** Money in is green with a plus, money out red with a minus, and a transfer blue, wherever a row has a type. */
+function amountTone(row: ResourceRow): { sign: string; className: string } | null {
+  const type = typeof row.type === "string" ? row.type.toLowerCase() : "";
+  if (type.includes("income")) return { sign: "+", className: "font-semibold text-emerald-600" };
+  if (type.includes("expense")) return { sign: "−", className: "font-semibold text-rose-600" };
+  if (type.includes("transfer")) return { sign: "", className: "font-semibold text-sky-600" };
+  return null;
+}
+
 /** An account's balance or lock, shown while choosing but not in the table. */
 function optionText(option: ResourceChoice, t: Translate): string {
   const detail = option.metadata?.detail;
@@ -953,7 +962,7 @@ export function ResourceTable({
             // The amount carries its currency code, such as 4.50 USD, so the currency needs no line of its own.
             const currencyLabel = fieldOptions.currency_id?.find((option) => String(option.value) === String(row.currency_id))?.label;
             const currencyCode = amountColumn && currencyLabel ? currencyLabel.split(" — ")[0] : undefined;
-            const isIncome = typeof row.type === "string" && row.type.toLowerCase().includes("income");
+            const tone = amountTone(row);
             const details = columns.filter((column) => column !== "id" && column !== titleColumn && column !== amountColumn
               && !(currencyCode && column === "currency_id") && filled(row[column]));
             return (
@@ -963,8 +972,8 @@ export function ResourceTable({
                     {titleColumn ? renderCell(titleColumn, row) : `#${row.id}`}
                   </p>
                   {amountColumn && (
-                    <p className={`shrink-0 text-base font-semibold tabular-nums ${isIncome ? "text-emerald-600" : "text-slate-900"}`}>
-                      {isIncome && "+"}{renderCell(amountColumn, row)}
+                    <p className={`shrink-0 text-base font-semibold tabular-nums ${tone?.className ?? "text-slate-900"}`}>
+                      {tone?.sign}{renderCell(amountColumn, row)}
                       {currencyCode && <span className="ml-1 text-xs font-medium text-slate-500">{currencyCode}</span>}
                     </p>
                   )}
@@ -1012,11 +1021,13 @@ export function ResourceTable({
               {pageItems.map((row) => (
                 <tr key={row.id} className="hover:bg-slate-50/70">
                   {columns.map((column) => {
+                    const tone = column === "amount" ? amountTone(row) : null;
                     return (
                       <td
                         key={column}
-                        className="max-w-xs truncate whitespace-nowrap px-5 py-3 text-slate-700"
+                        className={`max-w-xs truncate whitespace-nowrap px-5 py-3 ${tone ? `tabular-nums ${tone.className}` : "text-slate-700"}`}
                       >
+                        {tone?.sign}
                         {renderCell(column, row)}
                       </td>
                     );

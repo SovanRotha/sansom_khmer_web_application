@@ -19,6 +19,7 @@ export const pageTints: Record<string, Tint> = {
   "AI Assistant": "lilac",
   "AI Insights": "lilac",
   Feedback: "pink",
+  Rentals: "mint",
 };
 
 export function pageTint(label: string): Tint {

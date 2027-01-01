@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { getStorageUrl, transactionsApi, type FinancialAccount, type Transaction } from "@/lib/api";
 import { accountMoneyParts, accountMovements, formatAccountMoney } from "@/lib/accounts";
 import { formatRecordDate, parseRecordDate } from "@/lib/dates";
@@ -9,6 +9,7 @@ import { useCachedState } from "@/lib/page-cache";
 import { Skeleton } from "./motion";
 import type { TransactionType } from "./quick-add";
 import { useT } from "@/lib/i18n";
+import { formatDate } from "@/lib/language";
 import { recordTint } from "@/lib/tints";
 
 const typeDetails: Record<string, { icon: string; label: string }> = {
@@ -23,6 +24,13 @@ const typeDetails: Record<string, { icon: string; label: string }> = {
   loan: { icon: "🧾", label: "Loan" },
 };
 const LATEST = 3;
+/** Rows shown in the activity list before "Show more". */
+const PAGE = 60;
+/** Money in green, money out red and a transfer blue, as in the Transactions table. */
+function amountColor(transaction: Transaction, amount: number): string {
+  if (transaction.type.toLowerCase().includes("transfer")) return "text-sky-600";
+  return amount > 0 ? "text-emerald-600" : "text-rose-600";
+}
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
 
 function Money({ amount, account, className }: { amount: number; account: FinancialAccount; className: string }) {
@@ -107,12 +115,14 @@ function AccountCard({
   onMove,
   onEdit,
   onDelete,
+  onOpen,
 }: {
   account: FinancialAccount;
   transactions: Transaction[];
   onMove: (type: TransactionType, accountId: number) => void;
   onEdit: () => void;
   onDelete: () => void;
+  onOpen: () => void;
 }) {
   const t = useT();
   const details = typeDetails[account.account_type] ?? typeDetails.bank;
@@ -131,11 +141,19 @@ function AccountCard({
     { type: "transfer", label: t("Transfer"), icon: "M4 8h15l-4-4M20 16H5l4 4" },
   ];
 
+  /** A click anywhere on the card opens its transactions, except on its own buttons. */
+  function open(event: MouseEvent<HTMLElement>) {
+    if ((event.target as HTMLElement).closest("button, a, input, select, textarea")) return;
+    if (window.getSelection()?.toString()) return;
+    onOpen();
+  }
+
   return (
     <article
       aria-label={account.name}
       data-tint={recordTint(account.id)}
-      className={`flex flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm ${account.is_active ? "" : "opacity-60"}`}
+      onClick={open}
+      className={`flex cursor-pointer flex-col gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm transition hover:border-orange-300 hover:shadow-md ${account.is_active ? "" : "opacity-60"}`}
     >
       <header className="flex items-center gap-3">
         {logo ? (
@@ -212,7 +230,7 @@ function AccountCard({
                   {transaction.description || (transaction.type === "transfer" ? t("Transfer") : amount > 0 ? t("Money in") : t("Money out"))}
                   <span className="ml-2 text-xs text-slate-500">{formatRecordDate(transaction.transaction_date).slice(0, 5)}</span>
                 </span>
-                <span className={`shrink-0 font-medium tabular-nums ${amount > 0 ? "text-emerald-700" : "text-slate-900"}`}>
+                <span className={`shrink-0 font-medium tabular-nums ${amountColor(transaction, amount)}`}>
                   {amount > 0 ? "+" : ""}
                   {formatAccountMoney(amount, account)}
                 </span>
@@ -222,8 +240,228 @@ function AccountCard({
         ) : (
           <p className="mt-4 text-sm text-slate-500">{t("Nothing recorded yet.")}</p>
         )}
+        {movements.length > 0 && (
+          <button
+            type="button"
+            onClick={onOpen}
+            className={`mt-3 rounded-md text-sm font-semibold text-orange-700 hover:text-orange-800 hover:underline ${focusRing}`}
+          >
+            {t(movements.length === 1 ? "See {count} transaction" : "See all {count} transactions", { count: movements.length })} →
+          </button>
+        )}
       </div>
     </article>
+  );
+}
+
+type Filter = "all" | "in" | "out";
+
+/** Every transaction that moved one account, newest first and grouped by month. */
+function AccountActivity({
+  account,
+  accounts,
+  transactions,
+  loading,
+  onClose,
+}: {
+  account: FinancialAccount;
+  accounts: FinancialAccount[];
+  transactions: Transaction[];
+  loading: boolean;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
+  const [shown, setShown] = useState(PAGE);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  const names = new Map(accounts.map((item) => [item.id, item.name]));
+  const words = search.trim().toLowerCase();
+  const movements = accountMovements(account, transactions).filter(({ transaction, amount }) => {
+    if (filter === "in" && amount <= 0) return false;
+    if (filter === "out" && amount >= 0) return false;
+    if (!words) return true;
+    return [transaction.description, transaction.notes, transaction.amount]
+      .some((value) => String(value ?? "").toLowerCase().includes(words));
+  });
+
+  const months: { key: string; date: Date; moneyIn: number; moneyOut: number; rows: typeof movements }[] = [];
+  movements.forEach((movement, index) => {
+    const key = `${movement.date.getFullYear()}-${movement.date.getMonth()}`;
+    let month = months.at(-1);
+    if (month?.key !== key) {
+      month = { key, date: movement.date, moneyIn: 0, moneyOut: 0, rows: [] };
+      months.push(month);
+    }
+    if (movement.amount > 0) month.moneyIn += movement.amount;
+    else month.moneyOut += movement.amount;
+    if (index < shown) month.rows.push(movement);
+  });
+
+  /** What a row is called when it has no description of its own. */
+  function label(transaction: Transaction, amount: number): string {
+    if (transaction.description) return transaction.description;
+    if (transaction.type.toLowerCase().includes("transfer")) return t("Transfer");
+    return amount > 0 ? t("Money in") : t("Money out");
+  }
+
+  /** Where a transfer went to or came from. */
+  function otherSide(transaction: Transaction, amount: number): string | null {
+    if (!transaction.type.toLowerCase().includes("transfer")) return null;
+    const otherId = amount < 0 ? transaction.transfer_account_id : transaction.account_id;
+    const name = otherId ? names.get(otherId) : undefined;
+    if (!name) return null;
+    return t(amount < 0 ? "To {name}" : "From {name}", { name });
+  }
+
+  const chip = (selected: boolean) =>
+    `rounded-lg px-3 py-1.5 text-sm font-medium transition ${focusRing} ${
+      selected ? "bg-surface text-orange-700 shadow-sm" : "text-slate-500 hover:text-slate-900"
+    }`;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="account-activity-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="mx-auto mb-0 mt-auto max-h-[94dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-slate-200 bg-surface p-0 text-slate-900 shadow-2xl backdrop:bg-black/50 sm:my-auto sm:max-w-2xl sm:rounded-3xl"
+    >
+      <div className="flex max-h-[94dvh] flex-col">
+        <header className="space-y-4 border-b border-slate-100 p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="account-activity-title" className="truncate text-lg font-semibold tracking-tight">{account.name}</h2>
+              <p className="text-sm text-slate-500">
+                {typeof account.current_balance === "number"
+                  ? t("Balance {amount}", { amount: formatAccountMoney(account.current_balance, account) })
+                  : t("Transactions")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t("Close")}
+              className={`flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11" /></svg>
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div role="group" aria-label={t("Show")} className="flex rounded-xl bg-slate-100 p-1">
+              {([
+                ["all", t("All")],
+                ["in", t("Money in")],
+                ["out", t("Money out")],
+              ] as const).map(([value, text]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => {
+                    setFilter(value);
+                    setShown(PAGE);
+                  }}
+                  className={chip(filter === value)}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setShown(PAGE);
+              }}
+              placeholder={t("Search description or note")}
+              aria-label={t("Search description or note")}
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm sm:w-auto sm:flex-1 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+            />
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
+          {loading && transactions.length === 0 ? (
+            <div role="status" className="space-y-3">
+              <span className="sr-only">{t("Loading…")}</span>
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : movements.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500">
+              {words || filter !== "all" ? t("No transactions match.") : t("Nothing recorded yet.")}
+            </p>
+          ) : (
+            <div className="space-y-6">
+              {months
+                .filter((month) => month.rows.length > 0)
+                .map((month) => (
+                  <section key={month.key} aria-label={formatDate(month.date, { month: "long", year: "numeric" })}>
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <h3 className="text-sm font-semibold text-slate-950">
+                        {formatDate(month.date, { month: "long", year: "numeric" })}
+                      </h3>
+                      <p className="text-xs tabular-nums text-slate-500">
+                        {month.moneyIn > 0 && (
+                          <span className="text-emerald-700">+{formatAccountMoney(month.moneyIn, account)}</span>
+                        )}
+                        {month.moneyIn > 0 && month.moneyOut < 0 && " · "}
+                        {month.moneyOut < 0 && (
+                          <span className="text-rose-700">{formatAccountMoney(month.moneyOut, account)}</span>
+                        )}
+                      </p>
+                    </div>
+                    <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                      {month.rows.map(({ transaction, amount, date }) => {
+                        const side = otherSide(transaction, amount);
+                        return (
+                          <li key={transaction.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                            <div className="min-w-0">
+                              <p className="line-clamp-2 text-sm font-medium break-words text-slate-900">{label(transaction, amount)}</p>
+                              <p className="truncate text-xs text-slate-500">
+                                {[formatDate(date, { day: "numeric", month: "short" }), side, transaction.notes]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            </div>
+                            <span className={`shrink-0 text-sm font-semibold tabular-nums ${amountColor(transaction, amount)}`}>
+                              {amount > 0 ? "+" : ""}
+                              {formatAccountMoney(amount, account)}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              {movements.length > shown && (
+                <button
+                  type="button"
+                  onClick={() => setShown((count) => count + PAGE)}
+                  className={`w-full rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 ${focusRing}`}
+                >
+                  {t("Show more ({count} left)", { count: movements.length - shown })}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </dialog>
   );
 }
 
@@ -245,6 +483,9 @@ export function AccountCards({
 }) {
   const t = useT();
   const [transactions, setTransactions] = useCachedState<Transaction[]>("accounts:transactions", []);
+  const [loading, setLoading] = useState(true);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const openAccount = accounts.find((account) => account.id === openId) ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -254,7 +495,10 @@ export function AccountCards({
         if (!cancelled) setTransactions(records.filter((record) => record.user_id === ownerId));
       })
       // The balances come with the accounts; only the latest activity is missing.
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -292,9 +536,20 @@ export function AccountCards({
             onMove={onMove}
             onEdit={() => onEdit(account.id)}
             onDelete={() => onDelete(account.id)}
+            onOpen={() => setOpenId(account.id)}
           />
         ))}
       </div>
+      {openAccount && (
+        <AccountActivity
+          key={openAccount.id}
+          account={openAccount}
+          accounts={accounts}
+          transactions={transactions}
+          loading={loading}
+          onClose={() => setOpenId(null)}
+        />
+      )}
     </div>
   );
 }

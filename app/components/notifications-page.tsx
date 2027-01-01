@@ -23,7 +23,8 @@ function notificationIcon(type: string): IconName {
   if (type === "security") return "shield";
   if (type === "record_change") return "edit";
   if (type.startsWith("savings")) return "target";
-  if (type === "bill_reminder") return "calendar";
+  if (type === "bill_reminder" || type === "rent_reminder") return "calendar";
+  if (type === "rent_payment") return "swap";
   if (type === "budget_alert") return "chart";
   if (type === "monthly_summary") return "pie";
   if (type === "ai_recommendation") return "trend";
@@ -273,6 +274,8 @@ export function NotificationsPage({ onUnreadCountChange }: { onUnreadCountChange
           <div className="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
             <p className="font-semibold">📝 {t("Record spending from Telegram")}</p>
             <p className="mt-1 text-sky-800">{t("Send the bot a message such as “កាហ្វេ 2.5”, “ឡាន 10000៛” or “+500 salary”. Send /undo to remove the last one.")}</p>
+            <p className="mt-3 font-semibold">🏠 {t("Record rent from Telegram")}</p>
+            <p className="mt-1 text-sky-800">{t("Send “Room 3 paid 50”, or “Dara paid” for everything owed, or forward the ABA payment message. The bot sends back a receipt to forward to the tenant. Late rent alerts have a Paid in full button.")}</p>
             <p className="mt-2 text-xs text-sky-700">{t("Not your Telegram account? Disconnect it now.")}</p>
           </div>
         )}

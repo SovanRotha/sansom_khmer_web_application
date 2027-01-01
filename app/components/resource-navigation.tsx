@@ -32,6 +32,7 @@ export const pageIcons: Record<string, string> = {
   "AI Insights": "M4 19V5m0 14h16M8 15l3-4 3 2 5-7",
   "Currency Comparison": "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7",
   Feedback: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5",
+  Rentals: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h.01M15 11h.01",
 };
 
 /** A page without its own icon gets a plain page. */

@@ -11,6 +11,7 @@ import { AiWorkspace } from "./ai-workspace";
 import { AiInsightsPage } from "./ai-insights-page";
 import { UsdExchangeRatesPage } from "./usd-exchange-rates-page";
 import { FeedbackPage } from "./feedback-page";
+import { RentalsPage } from "./rentals-page";
 import { AiLauncher } from "./ai-launcher";
 import { AccountCards } from "./account-cards";
 import { GoalCards } from "./goal-cards";
@@ -42,6 +43,7 @@ type ResourceDefinition = ResourceOption &
     aiInsightsPage?: boolean;
     usdRatesPage?: boolean;
     feedbackPage?: boolean;
+    rentalsPage?: boolean;
     pageLabel: string;
     pageGroup: string;
     description?: string;
@@ -624,6 +626,8 @@ export function AuthenticatedDashboard({
                 <UsdExchangeRatesPage />
               ) : activePage.feedbackPage ? (
                 <FeedbackPage />
+              ) : activePage.rentalsPage ? (
+                <RentalsPage />
               ) : activePage.notificationsPage ? (
                 <NotificationsPage onUnreadCountChange={setUnreadCount} />
               ) : activePage.dashboard ? (
