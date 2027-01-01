@@ -1,6 +1,5 @@
 import { Dashboard } from "./components/dashboard";
-import { PublicAbout } from "./components/public-about";
-import { PublicIntro } from "./components/public-intro";
+import { QUESTIONS } from "./components/landing/content";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /** Tells search engines what Sansom is. */
@@ -37,7 +36,19 @@ const structuredData = {
         "Receipt and bank statement upload",
         "Daily AI money tips",
         "Telegram notifications",
+        "Rental rooms: rent bills with water and electricity, payment QR and receipts",
+        "Record rent payments from Telegram or a forwarded ABA message",
+        "Late rent alerts on Telegram",
+        "Property costs, profit and a year report for Excel",
       ],
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${SITE_URL}/#questions`,
+      mainEntity: QUESTIONS.flatMap((question) => [
+        { "@type": "Question", inLanguage: "en", name: question.en, acceptedAnswer: { "@type": "Answer", text: question.answerEn } },
+        { "@type": "Question", inLanguage: "km", name: question.km, acceptedAnswer: { "@type": "Answer", text: question.answerKm } },
+      ]),
     },
   ],
 };
@@ -46,7 +57,7 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-      <Dashboard intro={<PublicIntro />} about={<PublicAbout />} />
+      <Dashboard />
     </>
   );
 }

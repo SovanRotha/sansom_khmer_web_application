@@ -1,15 +1,24 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, authApi, type User } from "@/lib/api";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ApiError, authApi, type TelegramLoginStart, type User } from "@/lib/api";
 import { useAppStatus } from "@/lib/app-status";
+import { ForgotPasswordForm, ResetPasswordForm } from "./auth-recovery";
 import { BrandMark } from "./brand-mark";
+import { GoogleSignInButton, googleSignInAvailable } from "./google-sign-in";
 import { PandaPeek } from "./panda";
 import { PasswordInput } from "./password-input";
+import { TelegramSignIn, TelegramSignInButton } from "./telegram-sign-in";
 import { useT } from "@/lib/i18n";
+
+export type AuthMode = "login" | "register";
 
 type AuthPanelProps = {
   onAuthenticated: (user: User) => void;
+  /** Which tab opens first. "Try free" opens registration. */
+  initialMode?: AuthMode;
+  /** From a reset link: opens on the new-password form. */
+  reset?: { token: string; email: string } | null;
 };
 
 /**
@@ -31,9 +40,13 @@ function CollapsibleField({ open, children }: { open: boolean; children: ReactNo
   );
 }
 
-export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
+export function AuthPanel({ onAuthenticated, initialMode = "login", reset = null }: AuthPanelProps) {
   const t = useT();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  // The sign-in and register form, or getting back into an account.
+  const [view, setView] = useState<"form" | "forgot" | "reset" | "telegram">(reset ? "reset" : "form");
+  const formRef = useRef<HTMLFormElement>(null);
+  const [telegram, setTelegram] = useState<{ login: TelegramLoginStart; remember: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // The panda covers its eyes while a hidden password is being typed.
@@ -44,9 +57,52 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   // New text arrives from the side of the tab that was chosen.
   const swapClass = `auth-swap ${registering ? "[--swap-from:1.25rem]" : "[--swap-from:-1.25rem]"}`;
 
-  function switchMode(nextMode: "login" | "register") {
+  function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
     setError(null);
+  }
+
+  /** New accounts stay signed in; signing in follows the "Remember me" box. */
+  function rememberChoice(): boolean {
+    const rememberBox = formRef.current?.elements.namedItem("remember");
+    return registering || !(rememberBox instanceof HTMLInputElement) || rememberBox.checked;
+  }
+
+  async function signInWithTelegram() {
+    setError(null);
+    setSubmitting(true);
+    const remember = telegram?.remember ?? rememberChoice();
+    // Opened now, while the click still counts, so the browser does not block it; filled in below.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+
+    try {
+      const login = await authApi.telegramStart();
+      if (tab) tab.location.href = login.url;
+      setTelegram({ login, remember });
+      setView("telegram");
+    } catch (caughtError) {
+      tab?.close();
+      setView("form");
+      setError(caughtError instanceof ApiError ? caughtError.message : "Can’t reach Sansom right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function signInWithGoogle(credential: string) {
+    setError(null);
+    setSubmitting(true);
+    const remember = rememberChoice();
+
+    try {
+      const result = await authApi.google({ credential, remember });
+      onAuthenticated(result.user);
+    } catch (caughtError) {
+      setError(caughtError instanceof ApiError ? caughtError.message : "Can’t reach Sansom right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -61,7 +117,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
     try {
       const result =
         !registering
-          ? await authApi.login({ email, password })
+          ? await authApi.login({ email, password, remember: form.get("remember") === "on" })
           : await authApi.register({
               name: String(form.get("name")),
               email,
@@ -91,6 +147,32 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           {t("Sansom Finance")}
         </p>
       </div>
+      {view === "forgot" && (
+        <ForgotPasswordForm
+          onShy={setShy}
+          onBack={() => {
+            setView("form");
+            switchMode("login");
+          }}
+        />
+      )}
+      {view === "reset" && reset && (
+        <ResetPasswordForm token={reset.token} email={reset.email} onAuthenticated={onAuthenticated} onShy={setShy} onForgot={() => setView("forgot")} />
+      )}
+      {view === "telegram" && telegram && (
+        <TelegramSignIn
+          key={telegram.login.key}
+          login={telegram.login}
+          remember={telegram.remember}
+          onAuthenticated={onAuthenticated}
+          onRetry={signInWithTelegram}
+          onBack={() => {
+            setTelegram(null);
+            setView("form");
+          }}
+        />
+      )}
+      {view === "form" && <>
       <div key={mode} className={swapClass}>
         <h2 className="text-2xl font-semibold leading-9 sm:text-3xl tracking-tight text-slate-950">
           {registering ? t("Create your account") : t("Welcome back")}
@@ -128,6 +210,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       </div>}
 
       <form
+        ref={formRef}
         className="mt-6"
         onSubmit={handleSubmit}
         onFocus={(event) => setShy(event.target instanceof HTMLInputElement && event.target.type === "password")}
@@ -169,6 +252,24 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base placeholder:text-sm placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
         </div>
+        <CollapsibleField open={!registering}>
+          <div className="flex items-center justify-between gap-3 pb-5">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700">
+              <input name="remember" type="checkbox" defaultChecked className="size-4 rounded accent-orange-500" />
+              {t("Remember me")}
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setView("forgot");
+              }}
+              className="rounded-lg text-sm font-semibold text-orange-700 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            >
+              {t("Forgot password?")}
+            </button>
+          </div>
+        </CollapsibleField>
         <CollapsibleField open={registering}>
           <div className="block pb-4 text-base font-medium text-slate-700">
             <label htmlFor="sign-in-password-confirm">{t("Confirm password")}</label>
@@ -201,6 +302,18 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           </span>
         </button>
       </form>
+      <div className="mt-5">
+        <div className="mb-4 flex items-center gap-3 text-xs font-medium uppercase tracking-wider text-slate-400">
+          <span className="h-px flex-1 bg-slate-200" />
+          {t("or")}
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+        <div className="space-y-3">
+          {googleSignInAvailable && <GoogleSignInButton mode={registering ? "register" : "login"} onCredential={signInWithGoogle} disabled={submitting} />}
+          <TelegramSignInButton onClick={signInWithTelegram} disabled={submitting} />
+        </div>
+      </div>
+      </>}
     </section>
   );
 }

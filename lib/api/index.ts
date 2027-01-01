@@ -4,7 +4,7 @@ export {
   getStorageUrl,
   setAuthToken,
 } from "./client";
-export { authApi } from "./auth";
+export { authApi, type TelegramLoginCheck, type TelegramLoginStart } from "./auth";
 export { aiApi } from "./ai";
 export { feedbackApi } from "./feedback";
 export {

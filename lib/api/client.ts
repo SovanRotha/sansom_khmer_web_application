@@ -41,10 +41,14 @@ export function getAuthToken(): string | null {
     return null;
   }
 
-  return window.localStorage.getItem(TOKEN_KEY);
+  return window.localStorage.getItem(TOKEN_KEY) ?? window.sessionStorage.getItem(TOKEN_KEY);
 }
 
-export function setAuthToken(token: string | null): void {
+/**
+ * Keeps the sign-in token. A remembered sign-in survives closing the browser; otherwise it is kept
+ * only for this tab's session (and the server ends it after a few hours anyway).
+ */
+export function setAuthToken(token: string | null, remember = true): void {
   if (typeof window === "undefined") {
     return;
   }
@@ -52,10 +56,10 @@ export function setAuthToken(token: string | null): void {
   // Signing in or out: the next person must not see these records.
   clearPageCache();
 
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.sessionStorage.removeItem(TOKEN_KEY);
   if (token) {
-    window.localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    window.localStorage.removeItem(TOKEN_KEY);
+    (remember ? window.localStorage : window.sessionStorage).setItem(TOKEN_KEY, token);
   }
 }
 

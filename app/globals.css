@@ -574,3 +574,319 @@ input::-ms-clear {
   .stagger > *,
   .bar-grow { animation: none; }
 }
+
+/* ---------- Welcome page (app/components/landing) ---------- */
+
+/* Section links scroll smoothly and stop below the sticky top bar. */
+html:has(.landing) {
+  scroll-behavior: smooth;
+}
+
+.landing-anchor {
+  scroll-margin-top: 4.5rem;
+}
+
+/* The pink theme shows its pastel sky behind the page. */
+[data-theme="sweet"] .landing {
+  background-color: transparent;
+}
+
+/* Content fades up the first time it scrolls into view. Only hidden when scripts run, so it is never lost. */
+.reveal {
+  transition:
+    opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms),
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms);
+}
+
+@media (scripting: enabled) {
+  .reveal:not([data-shown]) {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+
+  .reveal[data-from="left"]:not([data-shown]) { transform: translateX(-32px); }
+  .reveal[data-from="right"]:not([data-shown]) { transform: translateX(32px); }
+  .reveal[data-from="zoom"]:not([data-shown]) { transform: scale(0.94); }
+}
+
+/* The first screen arrives in two parts. */
+.landing-hero-text {
+  animation: landing-rise 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.landing-hero-phone {
+  animation: landing-phone-in 1000ms cubic-bezier(0.2, 0.7, 0.2, 1) 200ms both;
+}
+
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+@keyframes landing-phone-in {
+  from { opacity: 0; transform: translateY(40px) rotate(4deg) scale(0.96); }
+}
+
+.landing-gradient-text {
+  background-image: linear-gradient(90deg, #f97316, #ec4899, #f59e0b, #f97316);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: landing-gradient 8s ease-in-out infinite;
+}
+
+@keyframes landing-gradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.landing-pulse {
+  box-shadow: 0 0 0 0 rgb(249 115 22 / 0.6);
+  animation: landing-pulse 2s ease-out infinite;
+}
+
+@keyframes landing-pulse {
+  70% { box-shadow: 0 0 0 8px rgb(249 115 22 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(249 115 22 / 0); }
+}
+
+/* A light sweeps across the main button now and then. */
+.landing-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: landing-shine 4s ease-in-out 1.5s infinite;
+}
+
+@keyframes landing-shine {
+  0%, 60% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+.landing-glow {
+  animation: landing-drift 16s ease-in-out infinite;
+}
+
+@keyframes landing-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(40px, 30px) scale(1.08); }
+}
+
+/* The phone and the cards around it. */
+.landing-float {
+  animation: landing-float 5s ease-in-out infinite;
+}
+
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.landing-goal {
+  transform-origin: left;
+  animation: bar-grow 1400ms cubic-bezier(0.2, 0.8, 0.3, 1) 900ms both;
+}
+
+.landing-bar {
+  transform-origin: bottom;
+  animation: landing-bar 900ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: 600ms;
+}
+
+.landing-bar:nth-child(even) { background-color: var(--color-orange-300); }
+
+@keyframes landing-bar {
+  from { transform: scaleY(0); }
+}
+
+.landing-slide-in {
+  animation: landing-slide-in 500ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+
+@keyframes landing-slide-in {
+  from { opacity: 0; transform: translateY(-14px) scale(0.96); }
+}
+
+/* Cards lift a little under the pointer, and their icon gives a small wave. */
+.landing-card {
+  transition: transform 300ms ease, box-shadow 300ms ease, border-color 300ms ease;
+}
+
+.landing-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--color-orange-200);
+  box-shadow: 0 20px 40px -24px rgb(234 88 12 / 0.35);
+}
+
+.landing-card:hover .landing-icon {
+  animation: landing-wave 600ms ease-in-out;
+}
+
+@keyframes landing-wave {
+  30% { transform: rotate(-10deg) scale(1.08); }
+  60% { transform: rotate(8deg) scale(1.08); }
+}
+
+/* A soft band behind the rentals section. */
+.landing-band {
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-orange-50) 85%, transparent) 18%, color-mix(in srgb, var(--color-orange-50) 85%, transparent) 82%, transparent);
+}
+
+/* The line under a step fills while it is the current one. */
+.landing-step-timer {
+  animation: landing-fill 2400ms linear both;
+}
+
+.landing-step-timer[data-paused] {
+  animation-play-state: paused;
+}
+
+.landing-progress {
+  animation-name: landing-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes landing-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.landing-pop {
+  animation: landing-pop 450ms cubic-bezier(0.2, 0.8, 0.3, 1.3);
+}
+
+@keyframes landing-pop {
+  from { opacity: 0; transform: scale(0.9); }
+}
+
+/* The Telegram chat. */
+.landing-chat {
+  background-image: radial-gradient(circle at 1px 1px, var(--color-slate-200) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+
+.landing-bubble {
+  animation: landing-bubble 420ms cubic-bezier(0.2, 0.8, 0.3, 1.25) both;
+}
+
+.landing-bubble.self-end { transform-origin: bottom right; }
+.landing-bubble.self-start { transform-origin: bottom left; }
+
+@keyframes landing-bubble {
+  from { opacity: 0; transform: translateY(10px) scale(0.85); }
+}
+
+.landing-typing {
+  animation: landing-typing 1s ease-in-out infinite;
+}
+
+@keyframes landing-typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* The guide: each step’s picture builds itself up. */
+.landing-scene {
+  animation: landing-pop 500ms cubic-bezier(0.2, 0.8, 0.3, 1.15);
+}
+
+.landing-scene-item {
+  animation: landing-rise 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.landing-typewriter {
+  max-width: 0;
+  animation: landing-type 1100ms steps(12, end) 300ms forwards;
+}
+
+@keyframes landing-type {
+  to { max-width: 16rem; }
+}
+
+.landing-caret {
+  animation: landing-caret 0.9s steps(1) infinite;
+}
+
+@keyframes landing-caret {
+  50% { opacity: 0; }
+}
+
+.landing-ring {
+  stroke-dashoffset: 100;
+  animation: landing-ring 1400ms cubic-bezier(0.2, 0.8, 0.3, 1) 200ms forwards;
+}
+
+@keyframes landing-ring {
+  to { stroke-dashoffset: 32; }
+}
+
+/* Questions open smoothly where the browser allows it. */
+.landing-faq[open] .landing-faq-answer {
+  animation: landing-rise 350ms ease-out;
+}
+
+/* The last call to sign up has a slow shimmer. */
+.landing-cta {
+  background-image: linear-gradient(120deg, #f97316 0%, #fb923c 40%, #ec4899 100%);
+  background-size: 200% 200%;
+  animation: landing-gradient 10s ease-in-out infinite;
+}
+
+[data-theme="sweet"] .landing-cta {
+  background-image: linear-gradient(120deg, #ec4899 0%, #ff7a6b 55%, #f59e0b 100%);
+}
+
+/* The sign-in window. */
+.landing-dialog[open] .landing-dialog-card {
+  animation: landing-dialog-in 380ms cubic-bezier(0.2, 0.8, 0.3, 1.15);
+}
+
+.landing-dialog[open]::backdrop {
+  animation: landing-fade 250ms ease-out;
+}
+
+@keyframes landing-dialog-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.96); }
+}
+
+@keyframes landing-fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing) { scroll-behavior: auto; }
+
+  .reveal { transition: none; }
+  .reveal:not([data-shown]) { opacity: 1 !important; transform: none !important; }
+
+  .landing-hero-text,
+  .landing-hero-phone,
+  .landing-gradient-text,
+  .landing-pulse,
+  .landing-glow,
+  .landing-float,
+  .landing-goal,
+  .landing-bar,
+  .landing-slide-in,
+  .landing-card:hover .landing-icon,
+  .landing-step-timer,
+  .landing-progress,
+  .landing-pop,
+  .landing-bubble,
+  .landing-typing,
+  .landing-scene,
+  .landing-scene-item,
+  .landing-caret,
+  .landing-faq[open] .landing-faq-answer,
+  .landing-cta,
+  .landing-dialog[open] .landing-dialog-card,
+  .landing-dialog[open]::backdrop { animation: none; }
+
+  .landing-shine::after { display: none; }
+  .landing-card:hover { transform: none; }
+  .landing-typewriter { animation: none; max-width: none; }
+  .landing-ring { animation: none; stroke-dashoffset: 32; }
+}

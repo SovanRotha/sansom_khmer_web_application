@@ -78,7 +78,7 @@ export const viewport: Viewport = {
 };
 
 /** Marks a browser that has signed in before, so it waits for the dashboard instead of showing the welcome page. */
-const sessionScript = `try{if(localStorage.getItem("sansom_auth_token"))document.documentElement.dataset.session="1"}catch(e){}`;
+const sessionScript = `try{if(localStorage.getItem("sansom_auth_token")||sessionStorage.getItem("sansom_auth_token"))document.documentElement.dataset.session="1"}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

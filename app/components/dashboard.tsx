@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   attachmentsApi,
   authApi,
@@ -42,7 +42,7 @@ import {
 import { useAppStatus } from "@/lib/app-status";
 import { describeAccount } from "@/lib/accounts";
 import { categoryIcons } from "@/lib/category-icons";
-import { AuthPanel } from "./auth-panel";
+import { LandingPage } from "./landing/landing-page";
 import { AuthenticatedDashboard } from "./authenticated-dashboard";
 import type {
   ResourceActions,
@@ -50,7 +50,6 @@ import type {
   ResourceField,
   ResourceRow,
 } from "./resource-table";
-import { LanguageToggle } from "./language-toggle";
 import { adoptSavedLanguage, translateNow } from "@/lib/language";
 import type { ResourceOption } from "./resource-navigation";
 import { PandaLoader } from "./panda-loader";
@@ -703,24 +702,7 @@ const resources: ResourceDefinition[] = [
 
 const resourcesWithoutAi = resources.filter(({ aiPage, aiInsightsPage }) => !aiPage && !aiInsightsPage);
 
-/** The welcome page: what Sansom is beside the sign-in card. On phones the card comes first. */
-function PublicView({ intro, about, children, className = "" }: { intro?: ReactNode; about?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <main className={`relative min-h-screen overflow-hidden bg-slate-50 px-4 py-10 sm:py-14 ${className}`}>
-      <LanguageToggle className="absolute right-4 top-4 z-10" />
-      {/* Soft warm glows behind the page. */}
-      <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 size-[30rem] rounded-full bg-orange-200/50 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-amber-200/50 blur-3xl" />
-      <div className="relative mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-16">
-        {intro}
-        <div className="order-first min-w-0 lg:order-none">{children}</div>
-      </div>
-      {about}
-    </main>
-  );
-}
-
-export function Dashboard({ intro, about }: { intro?: ReactNode; about?: ReactNode }) {
+export function Dashboard() {
   const t = useT();
   const [user, setUser] = useState<User | null>(null);
   // Starts true on the server and in the browser so both render the same HTML.
@@ -741,21 +723,7 @@ export function Dashboard({ intro, about }: { intro?: ReactNode; about?: ReactNo
   // A new browser takes the language from the person's settings once they sign in.
   useEffect(() => adoptSavedLanguage(user?.settings?.language), [user]);
 
-  if (checkingSession) {
-    // A browser that has signed in before waits for its dashboard; everyone else, search engines too, sees the welcome page.
-    return (
-      <>
-        <div className="session-wait min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
-          <PandaLoader size="lg" messages={[t("Loading your money…"), t("Counting every riel…"), t("Almost ready…")]} />
-        </div>
-        <PublicView intro={intro} about={about} className="session-check">
-          <div aria-hidden="true" className="mx-auto h-[30rem] w-full max-w-md rounded-3xl border border-slate-200 bg-surface shadow-xl shadow-slate-200/50" />
-        </PublicView>
-      </>
-    );
-  }
-
-  if (maintenance && !user?.is_admin) {
+  if (!checkingSession && maintenance && !user?.is_admin) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
         <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-surface p-8 text-center shadow-xl shadow-black/5">
@@ -766,11 +734,19 @@ export function Dashboard({ intro, about }: { intro?: ReactNode; about?: ReactNo
     );
   }
 
-  if (!user) {
+  if (checkingSession || !user) {
+    // While the session is checked, a browser that has signed in before waits for its dashboard;
+    // everyone else, search engines too, sees the welcome page. The page stays the same element
+    // when the check ends, so its animations do not start over.
     return (
-      <PublicView intro={intro} about={about}>
-        <AuthPanel onAuthenticated={setUser} />
-      </PublicView>
+      <>
+        {checkingSession && (
+          <div className="session-wait min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
+            <PandaLoader size="lg" messages={[t("Loading your money…"), t("Counting every riel…"), t("Almost ready…")]} />
+          </div>
+        )}
+        <LandingPage onAuthenticated={setUser} className={checkingSession ? "session-check" : ""} />
+      </>
     );
   }
 
