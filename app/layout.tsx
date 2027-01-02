@@ -50,7 +50,6 @@ export const metadata: Metadata = {
     "គ្រប់គ្រងលុយ",
     "Telegram expense tracker",
   ],
-  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: "/",

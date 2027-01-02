@@ -6,8 +6,11 @@ export type Language = "en" | "km";
 const LANGUAGE_KEY = "sansom_language";
 const listeners = new Set<() => void>();
 
-/** Runs in <head> before the first paint, so the page is marked Khmer (and uses the Khmer font) from the start. */
-export const languageScript = `try{if(localStorage.getItem("${LANGUAGE_KEY}")==="km")document.documentElement.lang="km"}catch(e){}`;
+/**
+ * Runs in <head> before the first paint, so the page is marked Khmer (and uses the Khmer font) from the start:
+ * on the Khmer address, or when this browser chose Khmer before.
+ */
+export const languageScript = `try{var p=location.pathname;if(p==="/km"||p.indexOf("/km/")===0||localStorage.getItem("${LANGUAGE_KEY}")==="km")document.documentElement.lang="km"}catch(e){}`;
 
 export function getLanguage(): Language {
   return document.documentElement.lang === "km" ? "km" : "en";

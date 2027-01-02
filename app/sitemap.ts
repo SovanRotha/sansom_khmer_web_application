@@ -1,7 +1,11 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/site";
+import { KM_PATH, SITE_URL } from "@/lib/site";
 
-/** The website is one page: everything else opens after signing in. */
+/** The welcome page, in English and in Khmer: everything else opens after signing in. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: SITE_URL, changeFrequency: "weekly", priority: 1 }];
+  const languages = { en: SITE_URL, km: `${SITE_URL}${KM_PATH}` };
+  return [
+    { url: SITE_URL, changeFrequency: "weekly", priority: 1, alternates: { languages } },
+    { url: `${SITE_URL}${KM_PATH}`, changeFrequency: "weekly", priority: 1, alternates: { languages } },
+  ];
 }
